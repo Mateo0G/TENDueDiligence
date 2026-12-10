@@ -17,6 +17,7 @@ Cost model (see also app/usage.py, which records every call's real cost):
 import json
 import logging
 import os
+import pathlib
 
 import anthropic
 
@@ -616,11 +617,17 @@ is added for you.
 """
 
 
+# General rules for assessments and severities (stage-appropriate gaps,
+# company figure first, ...). Part of the cached system prefix.
+CALIBRATION_GUIDE = (pathlib.Path(__file__).resolve().parent.parent / "prompts" / "calibration_guide.md"
+                     ).read_text(encoding="utf-8")
+
+
 def drafting_system_blocks(context: str) -> list[dict]:
     """The shared, cached prefix. Must be byte-identical across a job's
     calls -- `context` comes from storage (evidence.drafting_context)."""
     return [
-        {"type": "text", "text": SYSTEM_PROMPT},
+        {"type": "text", "text": SYSTEM_PROMPT + "\n" + CALIBRATION_GUIDE},
         {"type": "text", "text": context, "cache_control": CACHE_TTL},
     ]
 
@@ -968,7 +975,7 @@ def analyze_gaps(company_name: str, report_text: str, qa_summary_text: str) -> G
         model=GAP_MITIGATION_MODEL,
         **model_config.no_thinking(GAP_MITIGATION_MODEL),
         max_tokens=32000,
-        system=GAP_ANALYSIS_SYSTEM_PROMPT,
+        system=GAP_ANALYSIS_SYSTEM_PROMPT + "\n" + CALIBRATION_GUIDE,
         output_config=_output_config(GapAnalysisOutput, "medium", GAP_MITIGATION_MODEL),
         messages=[{"role": "user", "content": prompt}],
     )
