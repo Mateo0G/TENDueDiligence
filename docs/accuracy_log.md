@@ -14,3 +14,11 @@ Calibration: the Nov 23 "Cari Final" draft (job d809e7e9, the latest CARI run on
 | — | Reference point: Nov 23 "Cari Final" draft (job d809e7e9, also leaked) | judge fix | — | 75.0% | Sales 65, Financial 75, Team 72, Sci/Reg 100, IP 67, Corporate 60, Contracts 81, Comp/Exit 100 | 4 (F10 $5.26, S01 2021 census as headline, T05, T06 wrong observer) | judge $0.69 |
 | 2.5 | Deterministic calculator: next-round price with interest and warrants; cash runway | e1f009f | Financial, Corporate, Executive Summary | pending | | | |
 | 2.8 | Calibration guide in the drafting and gap-analysis system prompts | 333a376 | all | pending | | | |
+| 2.1 + 2.2 | Document registry, fact card v4, fact ledger with authority/date resolution, issue tracker | b68d2cd | all (fresh run: card v4 re-reads the room) | pending | | | |
+| 2.3 | Absence/signature gate: wider claim types; metadata + full-text + family + response searches, logged | 6882625 | all (verification) | pending | | | |
+| 2.4 | Entity/role register; signer vs governance role check | 6ce9fc7 | Team, Corporate, Executive Summary | pending | | | |
+| 2.6 | Required-metrics checklist per report, pre-filled from the ledger, checked after drafting | 29900db | all | pending | | | |
+| 2.7 | Latest-update documents in every prompt; Executive Summary opens with "Update." | a1c79aa | all | pending | | | |
+| 2.9 | Executive summary from full sections with hidden sentence-level source ids | cdfa7a8 | Executive Summary | pending | | | |
+| 2.10 | Cross-section consistency pass, small rewrite batches, consistency_report.json + gate | ebc4e08 | all (verification) | pending | | | |
+| — | Research uses its full search budget (was 7 of 19) | d056607 | Competition, Exit | pending | | | |
