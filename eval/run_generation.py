@@ -132,6 +132,12 @@ def main(argv=None):
         r = api.c.get(path)
         if r.status_code == 200:
             (out / name).write_text(r.text, encoding="utf-8")
+            if name == "consistency_report.json":
+                c = r.json()
+                g = c.get("gate") or {}
+                log(f"consistency: {c.get('conflicts_found', 0)} conflicts, {c.get('sentences_fixed', 0)} sentences "
+                    f"fixed, {len(c.get('unresolved') or [])} unresolved; gate {g.get('status', '?')}"
+                    + (f" ({len(g.get('unresolved_required') or [])} on required metrics)" if g.get("status") == "fail" else ""))
     log(f"report cost so far ${cost.get('report_total_usd', 0):.2f}; saved to {out}")
     for stage, v in (cost.get("by_stage") or {}).items():
         log(f"  {stage:18} ${v['cost_usd']:.3f} ({v['calls']} calls)")

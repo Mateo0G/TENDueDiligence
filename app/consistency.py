@@ -11,12 +11,11 @@
 3. Each sentence stating another value becomes a paragraph-only fix for
    the rewrite call (verify.run sends those in small batches).
 4. consistency_report.json: claims checked, conflicts found / to fix /
-   unresolved, and a gate that fails when unresolved conflicts touch a
-   required metric (enforced only with CONSISTENCY_STRICT=1).
+   unresolved, and a gate that reports "fail" when unresolved conflicts
+   touch a required metric. The gate is reported only; it never stops a run.
 """
 import json
 import logging
-import os
 import re
 from collections import Counter
 
@@ -122,8 +121,7 @@ def gate(conflicts: list[dict]) -> dict:
     """Unresolved conflicts on a required metric fail the gate."""
     pats = [re.compile(m["ledger"], re.I) for ms in required_metrics.load().values() for m in ms if m.get("ledger")]
     bad = [c for c in conflicts if not c["resolved"] and any(p.search(c["attribute"]) for p in pats)]
-    return {"status": "fail" if bad else "pass", "unresolved_required": bad,
-            "strict": os.environ.get("CONSISTENCY_STRICT") == "1"}
+    return {"status": "fail" if bad else "pass", "unresolved_required": bad}
 
 
 def write_report(job_id, doc: dict) -> None:
