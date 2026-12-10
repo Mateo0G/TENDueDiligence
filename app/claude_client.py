@@ -826,6 +826,45 @@ def group_document_families(company_name: str, lines: list[str]) -> list:
     return parse_structured_response(response, _Families).families
 
 
+# ------------------------------------------------------- consistency claims --
+
+class _Claim(__import__("pydantic").BaseModel):
+    id: str
+    subject: str
+    attribute: str
+    value: str
+    as_of: str
+
+
+class _Claims(__import__("pydantic").BaseModel):
+    claims: list[_Claim]
+
+
+def extract_claims(company_name: str, lines: list[tuple[str, str]]) -> list[_Claim]:
+    """One reading-model call: the atomic factual claims (figures, dates,
+    counts, prices, roles, document status) in each numbered line."""
+    response = _create(
+        _client(), "consistency_claims",
+        model=READ_MODEL,
+        **model_config.no_thinking(READ_MODEL),
+        max_tokens=16000,
+        system=("You extract atomic factual claims from lines of a due diligence report so they can be compared "
+                "across sections. For each line, return every claim of a specific figure, date, count, price, "
+                "percentage, person's role or document status: id (the line's id), subject (\"the company\" for "
+                "the company itself; otherwise the person, instrument, document, product or program), attribute "
+                "(a short lowercase noun phrase, worded the same way every time for the same kind of value, e.g. "
+                "\"cash balance\", \"price per share\", \"fully diluted shares\", \"role\", \"filing date\", "
+                "\"signature status\"), value (as written, with units), as_of (the date or period the value refers "
+                "to, e.g. \"June 30, 2026\" or \"FY2027\" or a scenario name; \"\" if none). Skip opinions and "
+                "generic statements. "
+                "JSON only."),
+        output_config=_output_config(_Claims, None, READ_MODEL),
+        messages=[{"role": "user", "content": f"Company: {company_name}.\n\n"
+                   + "\n".join(f"[{i}] {t}" for i, t in lines)}],
+    )
+    return parse_structured_response(response, _Claims).claims
+
+
 # ------------------------------------------------------------ issue tracker --
 
 class _ItemMatch(__import__("pydantic").BaseModel):

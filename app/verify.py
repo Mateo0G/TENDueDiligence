@@ -5,14 +5,15 @@
 2. Coverage (Python, no LLM): every required fact -- spreadsheet facts
    (app/structured.py), roster rows (app/rosters.py), competitor-employer
    overlaps -- must appear in its report; numbers and names are normalized.
-3. Contradictions (reading model, batched): sentences with figures, dates
-   or roles are checked against the fact store (Key Facts, spreadsheet
-   facts, current-version histories, people's roles).
+3. Cross-section consistency (app/consistency.py): atomic claims from
+   every factual sentence and from the computed facts / Key Facts, grouped
+   and compared in Python; plus a deterministic role check against the
+   entity/role register (signers are not board members).
 4. Forbidden phrases ("not established", "not populated", tool failures).
 
 Missing facts are added by rewriting the single best-matching paragraph;
-contradicted sentences and forbidden phrases are rewritten in place --
-never whole sections -- in ONE drafting-model call. Every finding and
+inconsistent sentences and forbidden phrases are rewritten in place --
+never whole sections -- in small drafting-model batches. Every finding and
 correction goes to verification_log.json (GET /jobs/{id}/verification-log).
 The budget guard (app/usage.py) skips the rewrites if the job's spend is
 already past the soft limit.
@@ -21,7 +22,7 @@ import json
 import logging
 import re
 
-from app import absence, evidence, repo, required_metrics, rosters, storage, usage
+from app import absence, consistency, evidence, ledger, repo, required_metrics, rosters, storage, usage
 
 log = logging.getLogger("verify")
 
@@ -29,7 +30,7 @@ FORBIDDEN = re.compile(r"not established|not populated|search tool|tool (failed|
                        r"search (cap|limit)|cap was reached|could not be (searched|researched)", re.I)
 CLAIM_HINT = re.compile(r"\d|\b(director|board|observer|chair|advis|investigator|founder|ceo|cfo|officer|consultant|filed|"
                         r"executed|signed|pool|reserved)\b", re.I)
-SENTENCES_PER_CALL = 120
+UNITS_PER_REWRITE = 15
 
 
 def log_key(job_id) -> str:
@@ -175,7 +176,8 @@ def run(job_id, company_name: str) -> dict:
     # 2. coverage
     req = required_facts(job)
     missing = missing_facts(texts, req)
-    # 3. contradictions
+    # 3. cross-section consistency (2.10): atomic claims from the report and
+    # the authoritative lines, grouped and compared in Python.
     store = fact_store(job)
     claims = []
     for key, path, text in _units(sections):
@@ -183,16 +185,16 @@ def run(job_id, company_name: str) -> dict:
             if CLAIM_HINT.search(s) and len(s) > 30:
                 claims.append({"id": f"s{len(claims)}", "section_key": key, "path": list(path), "unit": text,
                                "sentence": s[:400]})
-    contradictions = []
-    for i in range(0, len(claims), SENTENCES_PER_CALL):
-        chunk = claims[i:i + SENTENCES_PER_CALL]
-        found = claude_client.check_contradictions(company_name, store, [(c["id"], c["sentence"]) for c in chunk])
-        by_id = {c["id"]: c for c in chunk}
-        contradictions += [{**by_id[f["id"]], **f} for f in found if f["id"] in by_id]
+    by_claim = {c["id"]: c for c in claims}
+    kf = job.get("key_facts") or {}
+    own = ledger._own_names([company_name, job.get("company_name") or "", kf.get("legal_name") or "",
+                             kf.get("short_name") or ""])
+    atoms = consistency.extract(company_name, claims, consistency._authority_lines(job))
+    cmp = consistency.compare(atoms, by_claim, (job.get("structured_facts") or {}).get("ledger"), own)
+    contradictions = [{**by_claim[f["id"]], "correction": f["fix"]} for f in cmp["fixes"]]
     # 3b. role claims against the entity/role register (Python)
     roles = rosters.role_conflicts([(c["id"], c["sentence"]) for c in claims],
                                    (job.get("rosters") or {}).get("register"))
-    by_claim = {c["id"]: c for c in claims}
     # 4. forbidden phrases
     phrases = [{"section_key": k, "path": list(p), "unit": t, "issue": FORBIDDEN.search(t).group(0)}
                for k, p, t in _units(sections) if FORBIDDEN.search(t)]
@@ -201,7 +203,7 @@ def run(job_id, company_name: str) -> dict:
     edits: dict[tuple, dict] = {}
     for c in contradictions:
         e = edits.setdefault((c["section_key"], tuple(c["path"])), {"unit": c["unit"], "fixes": []})
-        e["fixes"].append(f"Correct: \"{c['sentence'][:200]}\" -> {c['correction']}")
+        e["fixes"].append(c["correction"])
     for r in roles:
         c = by_claim[r["id"]]
         e = edits.setdefault((c["section_key"], tuple(c["path"])), {"unit": c["unit"], "fixes": []})
@@ -221,10 +223,17 @@ def run(job_id, company_name: str) -> dict:
 
     skipped = usage.over_soft_limit(job_id)
     patched = 0
+    rewrites_done: dict[tuple, bool] = {}
     if edits and not skipped:
         units = [(f"u{n}", e["unit"], e["fixes"], k[1][1] == "rows") for n, (k, e) in enumerate(edits.items())]
-        rewrites = claude_client.rewrite_absence_units(company_name, units, context=store[:40_000],
-                                                       purpose="verify_rewrite")
+        rewrites = {}
+        # Small batches: one call for everything hit the 32k output cap.
+        for i in range(0, len(units), UNITS_PER_REWRITE):
+            try:
+                rewrites.update(claude_client.rewrite_absence_units(
+                    company_name, units[i:i + UNITS_PER_REWRITE], context=store[:40_000], purpose="verify_rewrite"))
+            except Exception as exc:
+                log.warning("rewrite batch failed: %s", exc)
         rows = {s["section_key"]: s for s in sections}
         for n, (key, e) in enumerate(edits.items()):
             new = rewrites.get(f"u{n}")
@@ -232,16 +241,29 @@ def run(job_id, company_name: str) -> dict:
                 continue
             s = rows[key[0]]
             absence._patch(s["content"], list(key[1]), new)
+            rewrites_done[key] = True
             repo.upsert_report_section(job_id, key[0], s["title"], s["order_index"], s["content"],
                                        s.get("source_task_id"), heading_level=s.get("heading_level") or 1,
                                        meta=s.get("meta") or {})
             patched += 1
     log_doc = {"required_facts": len(req), "missing_facts": missing, "contradictions": [
-        {k: c[k] for k in ("section_key", "sentence", "issue", "correction")} for c in contradictions],
+        {k: c[k] for k in ("section_key", "sentence", "correction")} for c in contradictions],
         "forbidden_phrases": [{k: p[k] for k in ("section_key", "issue")} for p in phrases],
         "role_conflicts": [{"section_key": by_claim[r["id"]]["section_key"], "sentence": by_claim[r["id"]]["sentence"],
                             "person": r["person"], "word": r["word"]} for r in roles],
         "units_rewritten": patched, "skipped_for_budget": skipped, "absence": result["absence"]}
     storage.put_bytes(log_key(job_id), json.dumps(log_doc, indent=1).encode("utf-8"), content_type="application/json")
+    fixed_ids = {c["id"] for c in contradictions
+                 if rewrites_done.get((c["section_key"], tuple(c["path"])))} if edits and not skipped else set()
+    g = consistency.gate(cmp["conflicts"])
+    consistency.write_report(job_id, {
+        "claims_checked": len(atoms), "sentences": len(claims), "groups": cmp["groups"],
+        "conflicts_found": len(cmp["conflicts"]), "sentences_to_fix": len(cmp["fixes"]),
+        "sentences_fixed": len(fixed_ids), "unresolved": [c for c in cmp["conflicts"] if not c["resolved"]],
+        "conflicts": cmp["conflicts"], "gate": g})
+    if g["status"] == "fail" and g["strict"]:
+        raise RuntimeError(f"consistency gate failed: {len(g['unresolved_required'])} unresolved conflicts on "
+                           f"required metrics (see consistency_report.json)")
     return {**result, "required": len(req), "missing": len(missing), "contradictions": len(contradictions),
-            "phrases": len(phrases), "roles": len(roles), "rewritten": patched, "skipped_for_budget": skipped}
+            "phrases": len(phrases), "roles": len(roles), "rewritten": patched,
+            "consistency": {"conflicts": len(cmp["conflicts"]), "to_fix": len(cmp["fixes"]), "gate": g["status"]}, "skipped_for_budget": skipped}

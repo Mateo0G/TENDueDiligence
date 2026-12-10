@@ -539,11 +539,15 @@ def _usage_stage(purpose: str) -> str:
         return "1 ingestion"
     if purpose.startswith(("research",)):
         return "2a research"
-    if purpose.startswith(("key_facts", "cache_warmup", "draft:", "absence")):
+    if purpose.startswith(("key_facts", "supersession", "issue_tracker", "cache_warmup", "draft:")):
         return "2b drafting"
+    if purpose.startswith(("absence", "verify", "consistency")):
+        return "2c verification"
     if purpose.startswith("qa"):
         return "4 QA"
-    return "5 gap analysis"
+    if purpose.startswith(("gap", "mitigation")):
+        return "5 gap analysis"
+    return "other"
 
 
 @app.get("/jobs/{job_id}/cost_report.json")
@@ -690,6 +694,18 @@ def verification_log(job_id: str):
         return json.loads(storage.get_bytes(verify.log_key(job_id)).decode("utf-8"))
     except Exception:
         raise HTTPException(status_code=404, detail="no verification pass has run for this job")
+
+
+@app.get("/jobs/{job_id}/consistency-report")
+def consistency_report(job_id: str):
+    """The cross-section consistency pass: claims checked, conflicts found,
+    fixed and unresolved, and the required-metrics gate."""
+    _require_job(job_id)
+    from app import consistency
+    try:
+        return json.loads(storage.get_bytes(consistency.report_key(job_id)).decode("utf-8"))
+    except Exception:
+        raise HTTPException(status_code=404, detail="no consistency pass has run for this job")
 
 
 @app.get("/jobs/{job_id}/registry")
