@@ -3,14 +3,16 @@ pipeline work (Claude calls, docx rendering) happens in the separate worker
 process (app/worker.py), never on this request/response cycle.
 """
 import hashlib
+import hmac
 import io
 import json
 import mimetypes
+import os
 import uuid
 import zipfile
 from datetime import datetime
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
@@ -604,6 +606,66 @@ def ab_draft(job_id: str, task_key: str, thinking: str = "adaptive"):
     return {"task_key": task_key, "thinking": thinking, "stop_reason": response.stop_reason,
             "content_block_types": [b.type for b in response.content], "usage": stats,
             "visible_chars": len(text), "text": text}
+
+
+class RedraftRequest(BaseModel):
+    task_keys: list[str]
+    include_summaries: bool = True
+
+
+@app.post("/jobs/{job_id}/redraft")
+def redraft(job_id: str, req: RedraftRequest):
+    """Re-draft only the given report parts (Stage 2 drafting task keys),
+    then the summary parts that read them and the verification pass --
+    for measuring a change on the affected sections without paying for a
+    whole Stage 2. Compile/QA/approval are reset."""
+    _require_job(job_id)
+    from app.sections_spec import SPEC_BY_TASK_KEY
+
+    unknown = [k for k in req.task_keys if k not in SPEC_BY_TASK_KEY]
+    if unknown:
+        raise HTTPException(status_code=404, detail=f"unknown task keys: {unknown}")
+    tasks = repo.list_tasks_for_job(job_id)
+    if any(t["status"] == "running" for t in tasks if t["stage"] >= pipeline.STAGE_DRAFTING):
+        raise HTTPException(status_code=409, detail="Stage 2+ tasks are still running; wait for them to finish")
+    keys = list(req.task_keys)
+    if req.include_summaries:
+        keys += [k for k in ("exit_summary", "open_items", "executive_summary") if k not in keys]
+    keys.append("absence_check")
+    return {"requeued": repo.requeue_tasks(job_id, keys), "task_keys": keys}
+
+
+@app.post("/eval/judge")
+def eval_judge(body: dict, x_eval_token: str | None = Header(default=None)):
+    """EVALUATION ONLY. Forwards one judge call for the local scoring
+    harness (eval/judge.py) when this machine has no API key. Enabled only
+    when EVAL_TOKEN is set on the service; the request must carry it.
+    Nothing is stored and no job is charged; the call is not a report cost."""
+    token = os.environ.get("EVAL_TOKEN")
+    if not token:
+        raise HTTPException(status_code=404, detail="not found")
+    if not x_eval_token or not hmac.compare_digest(x_eval_token, token):
+        raise HTTPException(status_code=403, detail="bad eval token")
+    allowed = {"model", "max_tokens", "system", "messages", "output_config", "thinking", "temperature"}
+    params = {k: v for k, v in body.items() if k in allowed}
+    if not str(params.get("model", "")).startswith("claude-") or int(params.get("max_tokens", 0)) > 16000:
+        raise HTTPException(status_code=400, detail="bad judge request")
+    import anthropic
+
+    client = anthropic.Anthropic(max_retries=6)
+    try:
+        with client.messages.stream(**params) as stream:
+            msg = stream.get_final_message()
+    except anthropic.BadRequestError as exc:
+        if "temperature" not in str(exc).lower() or "temperature" not in params:
+            raise HTTPException(status_code=400, detail=str(exc)[:500])
+        params.pop("temperature")
+        with client.messages.stream(**params) as stream:
+            msg = stream.get_final_message()
+    if msg.stop_reason == "max_tokens":
+        raise HTTPException(status_code=502, detail="judge output cut off at max_tokens")
+    text = [b.text for b in msg.content if b.type == "text"][-1]
+    return {"text": text, "usage": {"input_tokens": msg.usage.input_tokens, "output_tokens": msg.usage.output_tokens}}
 
 
 @app.get("/jobs/{job_id}/absence-log")

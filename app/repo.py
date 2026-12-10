@@ -182,6 +182,23 @@ def retry_failed_tasks(job_id) -> int:
         return cur.rowcount
 
 
+def requeue_tasks(job_id, task_keys: list[str]) -> int:
+    """Run these tasks again (fresh attempts) -- for re-drafting selected
+    report parts after a pipeline change. Everything after Stage 2 (compile,
+    QA, approval) is removed: it described the old draft."""
+    with pool.connection() as conn:
+        cur = conn.execute(
+            "UPDATE tasks SET status='pending', error=NULL, attempts=0, locked_by=NULL, locked_at=NULL, "
+            "result=NULL, updated_at=now() WHERE job_id=%s AND task_key = ANY(%s)",
+            (job_id, list(task_keys)),
+        )
+        conn.execute("DELETE FROM tasks WHERE job_id=%s AND stage>=3", (job_id,))
+        conn.execute("DELETE FROM qa_scores WHERE job_id=%s", (job_id,))
+        conn.execute("UPDATE jobs SET status='pending', draft_approved_at=NULL, updated_at=now() WHERE id=%s",
+                     (job_id,))
+        return cur.rowcount
+
+
 def release_task(task_id) -> None:
     """Put a claimed-but-not-finished task back to pending, e.g. on shutdown."""
     with pool.connection() as conn:
