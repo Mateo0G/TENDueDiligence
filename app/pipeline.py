@@ -12,7 +12,7 @@ it -- see app/evidence.py for what each drafting call sees.
 import logging
 import re
 
-from app import evidence, repo, required_metrics, rosters
+from app import evidence, repo, required_metrics, rosters, summary_sources
 from app.reference_report import reference_words, style_excerpt
 from app.sections_spec import (
     INTRO,
@@ -302,13 +302,23 @@ def render_summary_report_text(job_id: str) -> str:
 
 def build_dependency_context(job_id: str, spec: SectionSpec) -> str:
     parts = []
+    full_summary = spec.report == "executive_summary"   # 2.9: built from the sections' full text
+    used = 0
     for dep_task_key in spec.depends_on:
         dep = SPEC_BY_TASK_KEY[dep_task_key]
         for sub_key in dep.subs:
-            row = repo.get_report_section(job_id, section_key(dep.report, sub_key))
+            key = section_key(dep.report, sub_key)
+            row = repo.get_report_section(job_id, key)
             if row is None:
                 continue
-            parts.append(_summarize_section(row, sub_key) if spec.summary_context else _render_section(row))
+            if full_summary:
+                block = summary_sources.section_block(key, row["title"], render_blocks_as_text(row["content"]))
+                if used + len(block) > summary_sources.TOTAL_CAP:
+                    block = _summarize_section(row, sub_key)   # over the cap: fall back to the condensed view
+                used += len(block)
+                parts.append(block)
+            else:
+                parts.append(_summarize_section(row, sub_key) if spec.summary_context else _render_section(row))
     return "\n\n".join(parts)
 
 
@@ -395,6 +405,9 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
     metrics = required_metrics.render(spec.report, (job.get("structured_facts") or {}).get("ledger"))
     if metrics:
         lines += ["", metrics]
+    if spec.report == "executive_summary":
+        facts = summary_sources.render_headline_facts(summary_sources.headline_facts(job))
+        lines += ["", facts, "", summary_sources.INSTRUCTION] if facts else ["", summary_sources.INSTRUCTION]
     if spec.report in _REQUIRED_FACT_REPORTS:
         lines += ["", "This part MUST state, with the exact figures, the relevant 'Required facts computed from the "
                       "source spreadsheets' in the evidence above: " + _REQUIRED_FACT_REPORTS[spec.report] + "."]
@@ -537,12 +550,17 @@ def persist_drafting_output(job_id: str, company_name: str, spec: SectionSpec, o
         if d.heading_level == 1:
             meta = {"header": f"{company_name}  |  {report.header}" if report.header else "",
                     "basis": (output.basis_of_preparation or "").strip()}
+        blocks = by_key.get(key) or _missing_placeholder(d.title)
+        # Always strip [[source ids]]: they must never reach the .docx.
+        blocks, sources = summary_sources.strip_markers(blocks)
+        if spec.report == "executive_summary":
+            meta = {**meta, "source_fact_ids": sources, "untraced": summary_sources.untraced(sources)}
         repo.upsert_report_section(
             job_id=job_id,
             section_key=key,
             title=d.title,
             order_index=d.order_index,
-            blocks=by_key.get(key) or _missing_placeholder(d.title),
+            blocks=blocks,
             source_task_id=source_task_id,
             heading_level=d.heading_level,
             meta=meta,

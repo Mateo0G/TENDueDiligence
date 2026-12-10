@@ -493,8 +493,8 @@ _FINAL_SPECS: list[SectionSpec] = [
     SectionSpec("executive_summary", "executive_summary",
                 tuple(s.key for s in REPORT_BY_KEY["executive_summary"].subs), (),
                 depends_on=_SUMMARY_DEPS, summary_context=True,
-                instruction="Summarize the drafted reports (provided as prior context) -- every figure must "
-                            "match them and the Key Facts sheet. 1-3 dense paragraphs per subsection."),
+                instruction="Summarize the drafted reports (provided below in full) -- every figure must "
+                            "match them, the headline facts and the Key Facts sheet."),
 ]
 
 SECTION_SPECS: list[SectionSpec] = _DRAFT_SPECS + _FINAL_SPECS
