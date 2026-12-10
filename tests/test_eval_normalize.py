@@ -28,3 +28,13 @@ def test_dates_and_text():
 def test_numbers_parses_scales():
     vals = [v for v, _ in numbers("$2.84 million and 1,600 OTPs and 63.5%")]
     assert 2_840_000 in vals and 1600 in vals and 63.5 in vals
+
+
+def test_guard_downgrades_full_without_numeric_key_values():
+    from eval.score_report import _guard
+    base = {"id": "X", "verdict": "full", "score": 1.0, "reason": "ok",
+            "hints": {"not_located": ["$15.8", "framing phrase"]}}
+    assert _guard(base)["verdict"] == "partial"
+    ok = {**base, "hints": {"not_located": ["framing phrase"]}}
+    assert _guard(ok)["verdict"] == "full"
+    assert _guard({**base, "verdict": "missing"})["verdict"] == "missing"

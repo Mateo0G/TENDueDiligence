@@ -1,4 +1,4 @@
-"""The judge: one Claude call per evaluation section, at temperature 0,
+"""The judge: one Claude call per evaluation section (no temperature: Sonnet 5 rejects it),
 returning a strict-JSON verdict per finding.
 
 Transport: the Anthropic SDK directly when ANTHROPIC_API_KEY is set;
@@ -71,7 +71,10 @@ SCHEMA = {
 }
 
 
-def _params(user: str, temperature: bool = True) -> dict:
+def _params(user: str, temperature: bool = False) -> dict:
+    """Judge request. Sonnet 5 rejects `temperature` ("deprecated for this
+    model"), so it is off by default; stability is measured instead by
+    judging twice (--runs 2) and comparing."""
     p = {
         "model": JUDGE_MODEL,
         "max_tokens": MAX_TOKENS,
@@ -89,15 +92,8 @@ def _call_sdk(user: str) -> tuple[str, dict]:
     import anthropic
 
     client = anthropic.Anthropic()
-    try:
-        params = _params(user)
-        with client.messages.stream(**params) as s:
-            msg = s.get_final_message()
-    except anthropic.BadRequestError as e:
-        if "temperature" not in str(e).lower():
-            raise
-        with client.messages.stream(**_params(user, temperature=False)) as s:
-            msg = s.get_final_message()
+    with client.messages.stream(**_params(user)) as s:
+        msg = s.get_final_message()
     if msg.stop_reason == "max_tokens":
         raise RuntimeError("judge output cut off at max_tokens")
     text = [b.text for b in msg.content if b.type == "text"][-1]

@@ -144,8 +144,19 @@ def judge_all(prompts: dict) -> tuple[dict, float]:
             for fid in prompts[s]["ids"]:
                 v = by_id.get(fid) or {"id": fid, "verdict": "missing", "score": 0.0,
                                        "evidence_quote": "", "reason": "judge returned no verdict"}
-                results[fid] = {**v, "section": s, "hints": prompts[s]["hints"][fid]}
+                results[fid] = _guard({**v, "section": s, "hints": prompts[s]["hints"][fid]})
     return results, cost
+
+
+def _guard(r: dict) -> dict:
+    """A "full" verdict needs every numeric key value somewhere in the text
+    the judge saw (Python string match, normalized). If one is absent the
+    verdict is "partial" -- the judge can't have seen it."""
+    absent = [k for k in r["hints"]["not_located"] if re.search(r"\d", k)]
+    if r["verdict"] == "full" and absent:
+        r = {**r, "verdict": "partial", "score": judge.SCORES["partial"],
+             "reason": r["reason"] + f" [guard: numeric key values not in the text: {', '.join(absent)}]"}
+    return r
 
 
 def aggregate(results: dict, findings: list[dict], sections: list[str]) -> dict:
