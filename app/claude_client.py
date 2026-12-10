@@ -336,7 +336,10 @@ def extract_key_facts(company_name: str, pack_text: str) -> KeyFactsOutput:
 RESEARCH_GATHER_SYSTEM = """\
 You gather public facts for a venture due diligence team using the web_search \
 tool. Search first; never answer from memory. Keep every query short -- under \
-10 words, one company or one fact per query. After searching, output NOTES \
+10 words, one company or one fact per query. Use the full search budget you \
+are given: one query per candidate or per angle (funding, product, \
+regulatory status, deal value), then follow up on gaps -- stop early only \
+when every candidate is covered. After searching, output NOTES \
 only: one line per fact, exact figures and dates, each ending with its source \
 as [publisher, date, URL]. No analysis, no headings, no commentary about the \
 search process.
@@ -426,6 +429,7 @@ def _gather(company_name: str, instruction: str, seeds: list[str], max_uses: int
     text = instruction.format(company=company_name)
     if seeds:
         text += "\nCandidates: " + "; ".join(seeds)
+    text += f"\nSearch budget: {int(max_uses)} searches -- use them all."
     messages = [{"role": "user", "content": text}]
     params = dict(model=model, max_tokens=6000, system=RESEARCH_GATHER_SYSTEM,
                   tools=[_search_tool(model, max_uses)], **model_config.no_thinking(model))
