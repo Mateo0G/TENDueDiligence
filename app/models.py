@@ -204,7 +204,7 @@ class FactCard(BaseModel):
     """One document's (or one chunk's) fact card from the reading model.
     doc_id and file_name are filled in by the app, not the model. Every list
     item is a self-contained statement ending with its page reference in
-    parentheses, e.g. "Conversion price $1.513 per share (p. 3)"."""
+    parentheses, e.g. "Conversion price $0.842 per share (p. 3)"."""
     doc: int = Field(description="The document/chunk number as given in the prompt")
     doc_type: str = Field(description='e.g. "convertible promissory note", "offer letter", "5-year financial model"')
     title: str
@@ -257,8 +257,8 @@ class FactConflict(BaseModel):
 
 class KeyFactsOutput(BaseModel):
     legal_name: str = Field(description="The company's exact legal name as written in its charter or cap table, "
-                                        'e.g. "CARI Health, Inc."')
-    short_name: str = Field(description='The name the company goes by in its own documents, e.g. "CARI Health"')
+                                        'e.g. "Acme Robotics, Inc."')
+    short_name: str = Field(description='The name the company goes by in its own documents, e.g. "Acme Robotics"')
     company_profile: str = Field(
         description="Legal name, entity type and state, formation date, HQ, stage, and a precise "
                     "one-paragraph description of the product and its intended use"

@@ -1,9 +1,10 @@
 """Reference material for Stage 2 drafting and the docx's front matter.
 
-- reference/style_guide.json (built by scripts/build_style_guide.py from the
-  client-approved CARI Health report): per-report, per-subsection examples of
-  how the Due Diligence Team writes -- shown to each drafting call for the
-  subsections it is writing, as a structure/voice/depth example only.
+- reference/style_skeleton.json (built by scripts/build_style_skeleton.py
+  from a client-approved report): the LAYOUT of each report subsection --
+  callout boxes, paragraph counts, tables with their generic column
+  headers, sub-headings, bullet lists -- and its length. No sentences,
+  figures or names from the reference report reach a prompt.
 - reference/AccuBreath_Due_Diligence_Report.docx: source of the standing
   TEN Capital Network disclaimer boilerplate.
 """
@@ -13,53 +14,57 @@ import json
 from docx import Document as DocxDocument
 
 REFERENCE_DOCX_PATH = "reference/AccuBreath_Due_Diligence_Report.docx"
-STYLE_GUIDE_PATH = "reference/style_guide.json"
-
-# Per-call budget for the example text. Unlike the job's evidence, this part
-# of the prompt differs per call, so it is paid at the full input price on
-# every one of ~24 calls. Long subsections (CARI's competitor profiles,
-# material contracts) are cut -- the model needs the pattern (voice, table
-# design, depth per item), not all ten profiles.
-MAX_STYLE_CHARS_PER_SUB = 4_500
-MAX_STYLE_CHARS_TOTAL = 18_000
+STYLE_SKELETON_PATH = "reference/style_skeleton.json"
 
 
 @functools.lru_cache(maxsize=1)
-def _style_guide() -> dict[str, dict[str, str]]:
+def _skeleton() -> dict[str, dict[str, dict]]:
     try:
-        with open(STYLE_GUIDE_PATH, encoding="utf-8") as f:
+        with open(STYLE_SKELETON_PATH, encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError:
         return {}
 
 
+def _compact(layout: list[str]) -> list[str]:
+    """Merge runs of identical items ("callout box" x6 -> "6 callout boxes")."""
+    out: list[list] = []
+    for item in layout:
+        if out and out[-1][0] == item:
+            out[-1][1] += 1
+        else:
+            out.append([item, 1])
+    res = []
+    for item, n in out:
+        if n == 1:
+            res.append(item)
+        elif item.startswith("callout box"):
+            res.append(f"{n} callout boxes (1-3 sentences each)")
+        else:
+            res.append(f"{item} x{n}")
+    return res
+
+
 def style_excerpt(style_h1: str, style_h2s: list[str]) -> str:
-    """The reference report's text for the given report and subsections, in
-    the order asked, each labeled with its heading and capped."""
-    report = _style_guide().get(style_h1, {})
-    parts, total = [], 0
+    """The layout of the given subsections in the Team's reports: structure
+    only, one line per block, in order."""
+    report = _skeleton().get(style_h1, {})
+    parts = []
     for h2 in dict.fromkeys(style_h2s):  # de-dupe, keep order
-        text = report.get(h2, "")
-        if not text:
+        sk = report.get(h2)
+        if not sk or not sk.get("layout"):
             continue
-        if len(text) > MAX_STYLE_CHARS_PER_SUB:
-            text = text[:MAX_STYLE_CHARS_PER_SUB] + "\n[... example continues in the same pattern]"
-        label = f"## {style_h1} -- opening" if h2 == "_intro" else f"## {style_h1} > {h2}"
-        chunk = f"{label}\n{text}"
-        if total + len(chunk) > MAX_STYLE_CHARS_TOTAL:
-            break
-        parts.append(chunk)
-        total += len(chunk)
-    return "\n\n".join(parts)
+        label = "the report's opening" if h2 == "_intro" else f'"{h2}"'
+        parts.append(f"- {label}: " + "; ".join(_compact(sk["layout"])))
+    return "\n".join(parts)
 
 
 def reference_words(style_h1: str, style_h2: str) -> int | None:
-    """How long the client-approved report's version of this subsection is,
-    in words (tables included). Drafting targets this length: it is the
-    standard the client approved, and unbounded drafts ran to twice the
-    reference's length -- output tokens being the largest cost there is."""
-    text = _style_guide().get(style_h1, {}).get(style_h2)
-    return len(text.split()) if text else None
+    """Length of this subsection in the Team's reference report, in words
+    (tables included). Drafting targets this length band: unbounded drafts
+    ran to twice it, and output tokens are the largest cost there is."""
+    sk = _skeleton().get(style_h1, {}).get(style_h2)
+    return sk["words"] if sk and sk.get("words") else None
 
 
 @functools.lru_cache(maxsize=1)
@@ -81,3 +86,4 @@ def get_disclaimer_text() -> str:
         elif text == "TEN Capital Network Disclaimer:":
             found_label = True
     return "\n\n".join(lines)
+

@@ -1,6 +1,6 @@
-"""Stage 2 report structure and task graph, modeled on the client-approved
-CARI Health due diligence report (reference/style_guide.json, built by
-scripts/build_style_guide.py): 15 Heading 1 reports, each opening with a
+"""Stage 2 report structure and task graph, modeled on a client-approved
+due diligence report's layout (reference/style_skeleton.json, built by
+scripts/build_style_skeleton.py -- structure only, no content): 15 Heading 1 reports, each opening with a
 header block, a "Due Diligence Team Assessment" Summary of Findings box,
 then Heading 2 subsections -- plus a consolidated open-items appendix.
 
@@ -24,7 +24,7 @@ INTRO = "_intro"
 class Sub:
     key: str        # short key, unique within its report ("_intro" for the opening)
     title: str      # Heading 2 text; may contain {company}
-    style_h2: str   # heading this corresponds to in the CARI style guide
+    style_h2: str   # heading this corresponds to in reference/style_skeleton.json
     guidance: str   # what this subsection must establish
 
 
@@ -33,7 +33,7 @@ class Report:
     key: str
     title: str          # Heading 1 text; may contain {company}
     header: str         # "{company}  |  <this>" line under the heading
-    style_h1: str       # heading this corresponds to in the CARI style guide
+    style_h1: str       # heading this corresponds to in reference/style_skeleton.json
     order: int
     subs: tuple[Sub, ...]
 
@@ -192,7 +192,7 @@ REPORTS: tuple[Report, ...] = (
                "the option grant records: person | title | salary or fees | equity/options per offer letter | "
                "options actually granted (board consent / cap table) | vesting | signed agreement in data room? | "
                "signed invention-assignment (CIIAA)? -- flag every mismatch between an offer letter and the "
-               "grant actually made, e.g. 152,000 promised vs 157,000 granted), 'Invention Assignment' "
+               "grant actually made, e.g. 100,000 promised vs 110,000 granted), 'Invention Assignment' "
                "(whether the FOUNDERS and the CEO, not only employees and consultants, have signed "
                "invention-assignment/CIIAA agreements, with dates), and "
                "'Planned Hires in the Financial Model' (table: role | timing | cost | note). Add an H3 "
@@ -279,7 +279,7 @@ REPORTS: tuple[Report, ...] = (
            "Competitive Advantage, Industry Overview and Completeness Review", "Competition Report Supplement", 9, (
         _intro(),
         Sub("part_a", "Part A. Advantage of the {company} Solution Over Each Competitor",
-            "Part A. Advantage of the CARI Solution Over Each Competitor",
+            "Part A. Advantage of the {company} Solution Over Each Competitor",
             "For each competitor, the company's specific advantage; H3 'Head-to-head scorecard' table; H3 "
             "'Which advantages are demonstrated' separating proven advantages from claimed ones."),
         Sub("part_b", "Part B. Industry Overview and Major Trends by Sector", "Part B. Industry Overview and Major Trends by Sector",
@@ -287,7 +287,7 @@ REPORTS: tuple[Report, ...] = (
         Sub("part_c", "Part C. Completeness Review of the Competition Report", "Part C. Completeness Review of the Competition Report",
             "H3 'Items in the report that need verification' and H3 'Omitted content that affects the "
             "analysis' -- an honest audit of the company's own competitive claims and materials."),
-        Sub("part_d", "Part D. Deficiencies of {company} Relative to Competitors", "Part D. Deficiencies of CARI Health Relative to Competitors",
+        Sub("part_d", "Part D. Deficiencies of {company} Relative to Competitors", "Part D. Deficiencies of {company} Relative to Competitors",
             "Where competitors are ahead (scale, clearance, funding, distribution, menu, data)."),
         Sub("next_steps", "Recommended Next Steps", "Recommended Next Steps",
             "Numbered list of competitive diligence and strategy actions. Do not recommend checking facts the "
@@ -311,7 +311,7 @@ REPORTS: tuple[Report, ...] = (
         _intro(),
         Sub("proposed", "Proposed Exit Strategy", "Proposed Exit Strategy",
             "The company's stated exit plan (type, timing, target value, likely buyers) and its basis."),
-        Sub("cited_comps", "Comparable Transactions Cited by {company}", "Comparable Transactions Cited by CARI Health",
+        Sub("cited_comps", "Comparable Transactions Cited by {company}", "Comparable Transactions Cited by {company}",
             "Table of every comparable the company cites (target | acquirer | year | value | multiple | "
             "relevance), verified against the web research memo, with the Team's view of each one's relevance."),
         Sub("more_comps", "Five Additional Comparable Exits", "Five Additional Comparable Exits",
@@ -319,7 +319,7 @@ REPORTS: tuple[Report, ...] = (
             "(acquirer, target, date, value, stage/revenue, multiple), sourced. Never leave a cell 'not "
             "established': give the best-supported figure or range and mark it (unverified) if needed."),
         Sub("roi", "Estimated ROI to {company} Investors Based on Comparable Exits",
-            "Estimated ROI to CARI Health Investors Based on Comparable Exits",
+            "Estimated ROI to {company} Investors Based on Comparable Exits",
             "Exit value scenarios (low/base/high) from the comparables, the investor's ownership after "
             "projected dilution, resulting MOIC and IRR by scenario in a table, and an H3 'Risk-Weighted "
             "View' applying explicit probabilities."),

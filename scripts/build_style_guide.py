@@ -20,7 +20,6 @@ import docx
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
-OUT_PATH = "reference/style_guide.json"
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
@@ -87,10 +86,6 @@ def build(path: str) -> dict:
 
 
 if __name__ == "__main__":
-    result = build(sys.argv[1])
-    with open(OUT_PATH, "w", encoding="utf-8") as f:
-        json.dump(result, f, ensure_ascii=False, indent=1)
-    total = sum(len(t) for subs in result.values() for t in subs.values())
-    print(f"wrote {OUT_PATH}: {len(result)} reports, {total:,} chars")
-    for h1, subs in result.items():
-        print(f"  {h1}: {', '.join(subs)}")
+    # The full-text style guide is no longer written: it put a real company's
+    # approved report into every drafting prompt. Use build_style_skeleton.py.
+    raise SystemExit("Use scripts/build_style_skeleton.py (layout only, no content).")

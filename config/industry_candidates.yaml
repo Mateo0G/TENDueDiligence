@@ -5,47 +5,16 @@
 # of its keywords appear in the company's own materials.
 # Edit freely -- loaded by app/industry_config.py at runtime.
 
-poc_diagnostics_tdm:
-  label: point-of-care diagnostics / therapeutic drug monitoring
+diagnostics:
+  label: diagnostics (in vitro / point-of-care / laboratory testing)
   min_hits: 3
-  keywords: [point-of-care, point of care, diagnostic, assay, immunoassay, methadone, therapeutic drug monitoring,
-             tdm, toxicology, eddp, opioid, cassette, reader, clia, 510(k), whole blood, lateral flow]
-  competitors:
-    - ARK Diagnostics (ARCHIMED)
-    - ProciseDx (Biosynex)
-    - SpinChip (bioMerieux)
-    - Abbott (Alere)
-    - Lin-Zhi International (LZI)
-    - Aegis Sciences
-    - Millennium Health
-    - ARUP Laboratories
-    - Thermo Fisher Scientific (CEDIA/DRI)
-    - Roche Diagnostics
-    - QuidelOrtho
-    - Siemens Healthineers
-  acquirers:
-    - Thermo Fisher Scientific
-    - Roche
-    - Abbott
-    - QuidelOrtho
-    - bioMerieux
-    - ARCHIMED
-    - Siemens Healthineers
-    - Indivior
-    - Danaher (Cepheid/Beckman Coulter)
-    - Bio-Rad
-    - LabCorp
-    - Quest Diagnostics
-  exits:
-    - Epocal acquired by Alere
-    - LumiraDx assets acquired by Roche
-    - SpinChip acquired by bioMerieux
-    - ARK Diagnostics acquired by ARCHIMED
-    - Opiant Pharmaceuticals acquired by Indivior
-    - Assurex Health acquired by Myriad Genetics
-    - Ambry Genetics acquired by Konica Minolta
-    - Akoya Biosciences acquired by Quanterix
-    - LEX Diagnostics acquired by Roche
+  keywords: [diagnostic, assay, immunoassay, point-of-care, point of care, in vitro, ivd, clia, lateral flow,
+             laboratory test, specimen, reader, cartridge, cassette, 510(k)]
+  # No named seeds: research finds competitors, acquirers and comparable
+  # exits from the companies the data room names plus web search.
+  competitors: []
+  acquirers: []
+  exits: []
 
 medical_devices:
   label: medical devices

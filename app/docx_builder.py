@@ -1,5 +1,5 @@
 """Renders a job's report_sections into a .docx matching the client-approved
-CARI Health report's formatting (measured from its XML):
+client-approved reference report's formatting (measured from its XML):
 
 - Body: Calibri 10.5pt, justified, 6pt after, 1.1 line spacing; 0.5in side
   margins.

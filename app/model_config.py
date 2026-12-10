@@ -23,7 +23,7 @@ KEY_FACTS_MODEL = os.environ.get("KEY_FACTS_MODEL", DRAFTING_MODEL)
 QA_MODEL = os.environ.get("QA_MODEL", "claude-haiku-5-5")
 GAP_MITIGATION_MODEL = os.environ.get("GAP_MITIGATION_MODEL", DRAFTING_MODEL)
 # Haiku 5.5 is the current Haiku tier: $0.10/$0.50 per MTok for prompts up
-# to 100k tokens, 10x cheaper than Haiku 4.5. Measured on the CARI room
+# to 100k tokens, 10x cheaper than Haiku 4.5. Measured on the reference data room
 # (2.34M input / 515k output tokens of fact cards): Haiku 4.5 $4.92
 # standard / $2.46 batched; Haiku 5.5 $0.49 / ~$0.25. Reading calls stay
 # well under the 100k-token tier boundary (~25k tokens each).

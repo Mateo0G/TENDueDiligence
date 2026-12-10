@@ -26,7 +26,7 @@ corp_legal:
     - match: 'side letter'
       max_docs: 2
       max_chars: 2000
-    - match: 'form of (series 2025a )?(warrant|convertible note)'
+    - match: 'form of (\w+ )?(warrant|convertible note|safe)'
       max_docs: 2
       max_chars: 2500
 
@@ -104,12 +104,12 @@ commercial:
     - match: 'survey'
       max_docs: 1
       max_chars: 3000
-    - match: 'dropout|revenue.loss|retention'
+    - match: 'retention|churn|revenue.loss'
       max_docs: 1
       max_chars: 3000
     - match: '\blos\b|\bloi\b|\bmou\b|letter of (support|intent)'
       max_docs: 4
       max_chars: 1200
-    - match: 'jama|census|use estimates|strategic plan'
+    - match: 'market (study|report|research|analysis)|industry report|census'
       max_docs: 2
       max_chars: 1500
