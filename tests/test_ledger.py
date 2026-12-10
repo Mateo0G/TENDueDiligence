@@ -1,0 +1,88 @@
+"""Document registry and fact ledger (2.1, 2.2): pure-Python parts, with the
+one model call mocked. Synthetic data only."""
+from types import SimpleNamespace
+
+from app import doc_registry as reg
+from app import ledger
+
+
+def test_parse_date_formats():
+    assert reg.parse_date("October 27, 2030") == "2030-10-27"
+    assert reg.parse_date("Oct. 7 2030") == "2030-10-07"
+    assert reg.parse_date("10/27/2030") == "2030-10-27"
+    assert reg.parse_date("as of 2030-06-30") == "2030-06-30"
+    assert reg.parse_date("27 October 2030") == "2030-10-27"
+    assert reg.parse_date("March 2031") == "2031-03-01"
+    assert reg.parse_date("FY2029") == "" or reg.parse_date("FY2029").startswith("2029")
+    assert reg.parse_date("") == "" and reg.parse_date("undated") == ""
+
+
+def test_authority_tiers_and_status():
+    cert = {"document_type": "certified copy from the Secretary of State", "instrument_state": "not_applicable"}
+    board = {"document_type": "board written consent", "instrument_state": "executed"}
+    model = {"document_type": "5-year financial model"}
+    deck = {"document_type": "pitch deck"}
+    draft = {"document_type": "board written consent", "instrument_state": "draft"}
+    old = {"document_type": "board written consent", "superseded_by": "x.pdf"}
+    assert reg.authority(cert) == 6 and reg.authority(board) == 5
+    assert reg.authority(model) == 3 and reg.authority(deck) == 2
+    assert reg.authority(draft) == 2 and reg.authority(old) == 1
+    assert reg.execution_status(old) == "superseded"
+    assert reg.execution_status({"execution_status": "unsigned_or_draft"}) == "unsigned"
+
+
+def test_keys_normalize_company_and_plurals():
+    own = ledger._own_names(["Acme Robotics, Inc.", "Acme Robotics"])
+    assert ledger.subject_key("Acme Robotics, Inc.", own) == "company"
+    assert ledger.subject_key("the Company", own) == "company"
+    assert ledger.subject_key("Jane Doe", own) == "jane doe"
+    assert ledger.attribute_key("Fully diluted shares") == ledger.attribute_key("fully diluted share")
+    assert ledger._value_key("$1.2M") == ledger._value_key("$1,200,000")
+    assert ledger._value_key("$1.2M") != ledger._value_key("$1.3 million")
+
+
+def _row(value, authority, as_of, path, attr="cash balance", subject="company"):
+    return {"subject": subject, "attribute": attr, "value": value, "as_of": as_of, "quote": "", "path": path,
+            "authority": authority, "tags": ["financial"], "key": (subject, ledger.attribute_key(attr))}
+
+
+def test_resolve_authority_then_date_and_ties():
+    facts = ledger.resolve([
+        _row("$250,000", 3, "2030-09-30", "model.xlsx"),          # newer but lower authority
+        _row("$200,000", 5, "2030-06-30", "bank_june.pdf"),
+        _row("$200K", 4, "2030-06-30", "summary.pdf"),             # same value, other format
+    ])
+    f = facts[0]
+    assert f["value"] == "$200,000" and f["source"] == "bank_june.pdf" and f["status"] == "resolved"
+    assert f["confirmed_by"] == ["summary.pdf"] and f["superseded"][0]["value"] == "$250,000"
+    tie = ledger.resolve([_row("10", 4, "2030-01-01", "a.pdf", attr="employees"),
+                          _row("12", 4, "2030-01-01", "b.pdf", attr="employees")])[0]
+    assert tie["status"] == "unresolved"
+
+
+def test_track_issues_rejects_answers_that_predate_the_question(monkeypatch):
+    from app import claude_client
+    raised = [{"item": "Clarify intended use", "status": "raised", "raised_by": "regulator",
+               "source": "agency_letter.pdf", "date": "2030-03-01"},
+              {"item": "Provide signed assignment", "status": "raised", "raised_by": "counsel",
+               "source": "counsel_memo.pdf", "date": "2030-05-01"}]
+    answers = [{"item": "Intended use clarified in response", "status": "resolved", "raised_by": "",
+                "source": "response.pdf", "date": "2030-04-15"},
+               {"item": "Assignment executed", "status": "resolved", "raised_by": "",
+                "source": "assignment.pdf", "date": "2030-01-10"}]
+    monkeypatch.setattr(claude_client, "match_open_items", lambda *a, **k: [
+        SimpleNamespace(issue=1, answer=1), SimpleNamespace(issue=2, answer=2)])
+    out = ledger.track_issues("Acme", raised, answers)
+    assert out[0]["status"] == "resolved" and out[0]["resolved_by"] == "response.pdf"
+    assert out[1]["status"] == "open"  # the "answer" is dated before the question
+
+
+def test_render_lists_multi_source_and_issues_only():
+    facts = ledger.resolve([_row("$200,000", 5, "2030-06-30", "bank.pdf"), _row("$250,000", 3, "", "model.xlsx"),
+                            _row("4", 4, "", "roster.pdf", attr="employees")])
+    text = ledger.render({"facts": facts, "issues": [
+        {"item": "Clarify intended use", "status": "resolved", "raised_by": "regulator", "source": "a.pdf",
+         "date": "2030-03-01", "resolved_by": "b.pdf", "resolution": "clarified", "resolution_date": "2030-04-01"}]})
+    assert "cash balance: $200,000" in text and "Other values: $250,000" in text
+    assert "employees" not in text  # single source: already in the evidence pack
+    assert "[resolved] Clarify intended use" in text and "by b.pdf" in text

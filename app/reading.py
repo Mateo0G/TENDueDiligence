@@ -29,10 +29,10 @@ from app import claude_client, evidence, ingest, repo, storage
 
 log = logging.getLogger("reading")
 
-CARD_VERSION = 3                 # bump when the fact-card prompt/schema/model changes (3: typed rosters)
+CARD_VERSION = 4                 # bump when the fact-card prompt/schema/model changes (3: typed rosters; 4: ledger facts, open items, instrument state)
 CHUNK_CHARS = 32_000             # ~9k tokens per chunk of a long document
 CALL_CHARS = 90_000              # text per reading call
-MAX_DOCS_PER_CALL = 12
+MAX_DOCS_PER_CALL = 10            # v4 cards are longer; keep each call well under its output cap
 FILES_PER_TASK = 6
 SAMPLE_CHARS = 12_000            # routine documents: first/last/signature pages up to this
 LONG_DOC_PAGES = int(os.environ.get("LONG_DOC_PAGES", "25"))  # longer documents are summarized from selected pages
@@ -172,7 +172,7 @@ def _merge(cards: list) -> dict:
         for k in ("parties", "signatories", "key_terms", "key_numbers", "dates_and_deadlines", "ip_items",
                   "page_refs", "report_tags", "issues"):
             merged[k] = list(dict.fromkeys(merged[k] + d[k]))
-        for k in ("people", "agreements", "performance_metrics", "ip_events"):
+        for k in ("people", "agreements", "performance_metrics", "ip_events", "ledger_facts", "open_items"):
             have = {json.dumps(x, sort_keys=True) for x in merged[k]}
             merged[k] += [x for x in d[k] if json.dumps(x, sort_keys=True) not in have]
         for k in ("doc_type", "title", "date"):
@@ -180,10 +180,22 @@ def _merge(cards: list) -> dict:
         merged["importance"] = max(merged["importance"], d["importance"])
         if d["executed"] == "true" or merged["executed"] == "unclear":
             merged["executed"] = d["executed"] if d["executed"] != "not_applicable" else merged["executed"]
+        merged["instrument_state"] = _stronger_state(merged.get("instrument_state"), d.get("instrument_state"))
         if len(merged["summary"]) < 600 and d["summary"]:
             merged["summary"] = (merged["summary"] + " " + d["summary"]).strip()
     merged.pop("doc", None)
     return merged
+
+
+# A chunk showing signatures outranks one that doesn't (signature pages are
+# usually in the last chunk).
+_STATE_RANK = ["unclear", "not_applicable", "form", "draft", "unsigned", "partially_signed", "executed"]
+
+
+def _stronger_state(a: str | None, b: str | None) -> str:
+    ra = _STATE_RANK.index(a) if a in _STATE_RANK else -1
+    rb = _STATE_RANK.index(b) if b in _STATE_RANK else -1
+    return (a if ra >= rb else b) or "unclear"
 
 
 _EXEC_TO_STATUS = {"true": "executed", "false": "unsigned_or_draft", "unclear": "unclear",
@@ -219,6 +231,9 @@ def card_to_digest(card: dict, f: dict, meta: dict) -> dict:
         "ip_events": card.get("ip_events") or [],
         "page_refs": card["page_refs"],
         "issues": card["issues"],
+        "instrument_state": card.get("instrument_state") or "unclear",
+        "ledger_facts": card.get("ledger_facts") or [],
+        "open_items": card.get("open_items") or [],
         "fact_card": card,
         **meta,
     }

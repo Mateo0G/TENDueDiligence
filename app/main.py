@@ -692,6 +692,16 @@ def verification_log(job_id: str):
         raise HTTPException(status_code=404, detail="no verification pass has run for this job")
 
 
+@app.get("/jobs/{job_id}/registry")
+def document_registry(job_id: str):
+    """The document registry (type, dates, signature status, family,
+    authority) and the fact ledger and issue tracker built from it."""
+    job = _require_job(job_id)
+    from app import doc_registry
+    sf = job.get("structured_facts") or {}
+    return {"documents": doc_registry.build(job_id), "ledger": sf.get("ledger")}
+
+
 @app.get("/jobs/{job_id}/usage", response_model=UsageOut)
 def job_usage(job_id: str):
     """What this job's Claude calls actually cost, grouped by purpose (read,

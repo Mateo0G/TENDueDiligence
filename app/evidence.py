@@ -247,8 +247,11 @@ def render_research(research: dict | None) -> str:
 
 
 def _structured_block(job: dict) -> str:
-    from app import structured
-    return structured.render(job.get("structured_facts")) or "(no spreadsheet facts parsed)"
+    from app import ledger, structured
+    sf = job.get("structured_facts") or {}
+    out = structured.render(sf) or "(no spreadsheet facts parsed)"
+    led = ledger.render(sf.get("ledger"))
+    return out + ("\n\n" + led if led else "")
 
 
 def build_drafting_context(job_id) -> str:

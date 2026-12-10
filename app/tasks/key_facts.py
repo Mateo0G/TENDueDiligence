@@ -5,7 +5,7 @@ conflicting sources the same way. Never blocks drafting: on its last
 attempt a failure stores an error marker and drafting proceeds from the
 evidence pack directly.
 """
-from app import claude_client, evidence, pipeline, repo, structured, supersession
+from app import claude_client, evidence, ledger, pipeline, repo, structured, supersession
 from app.tasks.registry import register
 
 
@@ -25,11 +25,19 @@ def run_key_facts(task: dict) -> dict:
         facts = structured.compute(job_id)
     except Exception as exc:
         facts = {"facts": [], "error": str(exc)[:300]}
+    # Fact ledger (values across documents, resolved by authority then
+    # date) and the issue tracker; stored with the spreadsheet facts.
+    legal, short = pipeline.company_names(job_id, payload["company_name"])
+    try:
+        facts["ledger"] = ledger.build(job_id, short, [legal, short])
+    except Exception as exc:
+        facts["ledger"] = {"error": str(exc)[:300]}
     repo.set_job_structured_facts(job_id, facts)
     try:
         name = pipeline.company_names(job_id, payload["company_name"])[1]
         result = claude_client.extract_key_facts(
-            name, structured.render(facts) + "\n\n" + evidence.build_pack(job_id))
+            name, structured.render(facts) + "\n\n" + ledger.render(facts.get("ledger")) + "\n\n"
+            + evidence.build_pack(job_id))
     except Exception as exc:
         if task["attempts"] + 1 < repo.MAX_TASK_ATTEMPTS:
             raise
@@ -37,5 +45,6 @@ def run_key_facts(task: dict) -> dict:
         return {"fallback": True}
     repo.set_job_key_facts(job_id, result.model_dump())
     return {"families": families, "spreadsheet_facts": len(facts.get("facts") or []),
+            "ledger": (facts.get("ledger") or {}).get("counts") or (facts.get("ledger") or {}).get("error"),
             "facts": len(result.facts), "conflicts": len(result.conflicts),
             "missing_documents": len(result.missing_documents)}

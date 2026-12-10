@@ -138,6 +138,9 @@ substitute a familiar-sounding description the document does not use).
 - agreements: every agreement, engagement, order or letter this document evidences: counterparty, type, date, fee/economics, executed.
 - performance_metrics: analytical/clinical figures (recovery %, CV by level, LoD, correlation, sensitivity) with matrix (whole blood, plasma...) and n.
 - ip_events: every patent/application number with each event (filed, assignment executed, assignment recorded, published), date and reel/frame.
+- instrument_state: for agreements and instruments, executed / partially_signed / unsigned / draft / form, from the signature pages and markings.
+- ledger_facts: the material values as structured items -- subject ("the company" for the company itself), attribute (short lowercase noun phrase), value as written, as_of date (the date the value is current as of, e.g. a balance-sheet date, not the print date), and a verbatim quote of at most 25 words with its page. Use the same attribute wording for the same kind of value in every document. Importance 5: up to 15 items; 4: up to 8; 3: up to 3; 2 or below: at most 1.
+- open_items: each question, request, deficiency or follow-up the document raises (a regulator's question, counsel's open item, a diligence request), reports progress on, or answers (a response letter, a filing, a certificate, a signed document that closes an earlier gap), with who raised it.
 
 Importance (1-5) and depth:
 5 = core: financing documents (term sheets, notes, SAFEs, warrants, \
@@ -191,7 +194,7 @@ def build_fact_card_request(company_name: str, entries: list) -> dict:
     return dict(
         model=READ_MODEL,
         **model_config.no_thinking(READ_MODEL),
-        max_tokens=24000,
+        max_tokens=32000,
         system=READ_SYSTEM_PROMPT,
         output_config=_output_config(FactCardOutput, "low", READ_MODEL),
         messages=[{"role": "user", "content": "\n\n".join(parts)}],
@@ -821,6 +824,39 @@ def group_document_families(company_name: str, lines: list[str]) -> list:
             f"parties):\n" + "\n".join(lines))}],
     )
     return parse_structured_response(response, _Families).families
+
+
+# ------------------------------------------------------------ issue tracker --
+
+class _ItemMatch(__import__("pydantic").BaseModel):
+    issue: int
+    answer: int
+
+
+class _ItemMatches(__import__("pydantic").BaseModel):
+    matches: list[_ItemMatch]
+
+
+def match_open_items(company_name: str, raised: list[str], answers: list[str]) -> list[_ItemMatch]:
+    """One reading-model call: which later item answers, provides or
+    reports progress on each raised question or open item?"""
+    response = _create(
+        _client(), "issue_tracker",
+        model=READ_MODEL,
+        **model_config.no_thinking(READ_MODEL),
+        max_tokens=4000,
+        system=("You track open items in a company's due diligence data room. Given questions/open items raised "
+                "in documents and items that later documents resolve or report progress on, return a match only "
+                "when the answer item clearly addresses the same question (same subject: the same request, "
+                "deficiency, regulator question or missing document). Prefer the latest answer. Omit issues "
+                "with no clear answer. JSON only."),
+        output_config=_output_config(_ItemMatches, None, READ_MODEL),
+        messages=[{"role": "user", "content": (
+            f"Company: {company_name}.\n\nRaised items (number | date | source | raised by | item):\n"
+            + "\n".join(raised) + "\n\nAnswering items (number | date | source | status | item):\n"
+            + "\n".join(answers))}],
+    )
+    return parse_structured_response(response, _ItemMatches).matches
 
 
 # ------------------------------------------------------ contradiction check --
