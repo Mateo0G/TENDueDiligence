@@ -213,6 +213,8 @@ def summary_md(doc: dict, findings: list[dict], prev: dict | None) -> str:
 
 
 def main(argv=None):
+    if hasattr(sys.stdout, "reconfigure"):  # Windows consoles default to cp1252
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("report")
     ap.add_argument("--golden", default=str(DEFAULT_GOLDEN))

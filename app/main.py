@@ -554,9 +554,12 @@ def _usage_stage(purpose: str) -> str:
 def cost_report(job_id: str):
     """Per-run cost report: every Claude call of the job with its tokens and
     dollar cost, totals by stage and by purpose (section), and the report's
-    total excluding evaluation calls."""
+    total excluding evaluation calls. Counts the current attempt only:
+    calls from Stage 2 runs discarded by a restart are left out (their
+    total is reported as earlier_attempts_usd)."""
     job = _require_job(job_id)
-    calls = repo.list_api_usage(job_id)
+    calls = repo.list_api_usage(job_id, current_only=True)
+    earlier = round(repo.job_total_cost(job_id, current_only=False) - repo.job_total_cost(job_id), 4)
     stages: dict[str, dict] = {}
     purposes: dict[str, dict] = {}
     keys = ("input_tokens", "output_tokens", "cache_write_tokens", "cache_read_tokens", "web_searches")
@@ -575,6 +578,7 @@ def cost_report(job_id: str):
         "generated_at": datetime.utcnow().isoformat() + "Z",
         "report_total_usd": round(report_total, 4),
         "evaluation_total_usd": round(sum(v["cost_usd"] for k, v in stages.items() if k.startswith("evaluation")), 4),
+        "earlier_attempts_usd": earlier,
         "by_stage": dict(sorted(stages.items())),
         "by_purpose": dict(sorted(purposes.items(), key=lambda kv: -kv[1]["cost_usd"])),
         "calls": [{"purpose": c["purpose"], "model": c["model"], **{k: c[k] for k in keys},

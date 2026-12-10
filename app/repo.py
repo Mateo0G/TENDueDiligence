@@ -542,17 +542,35 @@ def job_usage_summary(job_id) -> list[dict]:
             return cur.fetchall()
 
 
-def list_api_usage(job_id) -> list[dict]:
+# A restart deletes the restarted stages' tasks, so usage rows whose task
+# is gone belong to an earlier attempt. Rows with no task are kept.
+_CURRENT_ATTEMPT = " AND (task_id IS NULL OR task_id IN (SELECT id FROM tasks WHERE job_id=%s))"
+
+
+def list_api_usage(job_id, current_only: bool = False) -> list[dict]:
+    q = "SELECT * FROM api_usage WHERE job_id=%s"
+    args = (job_id,)
+    if current_only:
+        q, args = q + _CURRENT_ATTEMPT, (job_id, job_id)
     with pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
-            cur.execute("SELECT * FROM api_usage WHERE job_id=%s ORDER BY created_at, id", (job_id,))
+            cur.execute(q + " ORDER BY created_at, id", args)
             return cur.fetchall()
 
 
-def job_total_cost(job_id) -> float:
+def job_total_cost(job_id, current_only: bool = True) -> float:
+    """Spend on the job's current attempt (ingestion plus the stages not
+    restarted since) -- what the per-report budget limits. With
+    current_only=False, every call ever made for the job."""
+    q = ("SELECT coalesce(sum(CASE WHEN price_version = 1 AND model LIKE 'claude-sonnet-5%%' AND model NOT LIKE "
+         "'claude-sonnet-5-5%%' THEN (cost_usd - web_searches * 0.01) * 2 / 3 + web_searches * 0.01 ELSE cost_usd "
+         "END), 0) FROM api_usage WHERE job_id=%s")
+    args = (job_id,)
+    if current_only:
+        q, args = q + _CURRENT_ATTEMPT, (job_id, job_id)
     with pool.connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT coalesce(sum(CASE WHEN price_version = 1 AND model LIKE 'claude-sonnet-5%%' AND model NOT LIKE 'claude-sonnet-5-5%%' THEN (cost_usd - web_searches * 0.01) * 2 / 3 + web_searches * 0.01 ELSE cost_usd END), 0) FROM api_usage WHERE job_id=%s", (job_id,))
+            cur.execute(q, args)
             return float(cur.fetchone()[0])
 
 
