@@ -1,0 +1,47 @@
+# Report headings (Heading 1, with the company name removed) -> the 8
+# evaluation sections Sabina used. The Executive Summary counts toward each
+# section through its Heading 2 subsections (executive_summary below).
+# Headings not listed (Open Items, Report Card, Gap Analysis) are not
+# scored directly, but key values found there are still passed to the judge.
+
+reports:
+  Commercial and Marketing Report: sales_marketing
+  Financial Report: financial
+  HR Report & Background Check Confirmation: team_hr
+  Science and Technology Report: science_regulatory
+  Regulatory and Project Plan Report: science_regulatory
+  Intellectual Property Report: intellectual_property
+  Legal Review of Corporate and Deal Documents: corporate
+  Legal Review of Corporate, Contract and Deal Documents: contracts
+  Competition Report: competition_exit
+  Competition Report Supplement: competition_exit
+  Executive Summary of Exit Strategy Findings: competition_exit
+  Exit Strategy Report: competition_exit
+  Potential Acquirers Report: competition_exit
+  Exit Strategy Recommendations: competition_exit
+
+executive_summary:
+  heading: Executive Summary
+  subsections:
+    Sales and Marketing: sales_marketing
+    Financial: financial
+    Team: team_hr
+    Science, Technology and Regulatory: science_regulatory
+    Science and Technology: science_regulatory
+    Regulatory: science_regulatory
+    Intellectual Property: intellectual_property
+    Corporate Documents: corporate
+    Corporate: corporate
+    Contracts: contracts
+    Competition and Exit: competition_exit
+    Exit: competition_exit
+
+sections:
+  - sales_marketing
+  - financial
+  - team_hr
+  - science_regulatory
+  - intellectual_property
+  - corporate
+  - contracts
+  - competition_exit

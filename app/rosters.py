@@ -6,9 +6,9 @@ recordation date), not whatever its retrieval happened to surface.
 Also the employer vs competitor check, deterministic: every person's prior
 employers against the competitor list (industry seeds + competitors named
 in the research memo). Each overlap is a required, disclosed fact for the
-Competition and HR reports -- the Nov 15 draft recommended checking whether
-team members had worked at competitors when most of the technical team
-came from ProciseDx.
+Competition and HR reports (a draft once recommended "checking whether"
+team members had worked at competitors when the documents already showed
+most of the technical team had).
 """
 import re
 
@@ -22,8 +22,8 @@ def norm_name(s: str) -> str:
 
 
 def _org_tokens(name: str) -> set[str]:
-    """Distinctive tokens of an organization name ("ARK Diagnostics
-    (ARCHIMED)" -> {"ark", "archimed"}), generic words dropped."""
+    """Distinctive tokens of an organization name ("Acme Diagnostics
+    (Parent Holdings)" -> {"acme", "parent", "holdings"}), generic words dropped."""
     generic = {"inc", "llc", "corp", "the", "of", "and", "diagnostics", "health", "healthcare", "sciences",
                "scientific", "laboratories", "labs", "international", "medical", "technologies", "group", "bio"}
     words = re.findall(r"[a-z0-9]{3,}", _SUFFIX.sub("", name.lower()))
@@ -76,7 +76,7 @@ def competitor_names(context_text: str, research_memo: str) -> list[str]:
     names = []
     for ind in industry_config.detect(context_text):
         names += ind.get("competitors") or []
-    # Competitor headings / table rows in the research memo ("### 3. ProciseDx", "| ProciseDx |").
+    # Competitor headings / table rows in the research memo ("### 3. Acme Corp", "| Acme Corp |").
     for m in re.finditer(r"(?m)^#+\s*(?:\d+[.)]\s*)?([A-Z][\w&.\- ]{2,40})", research_memo or ""):
         names.append(m.group(1).strip())
     return list(dict.fromkeys(names))

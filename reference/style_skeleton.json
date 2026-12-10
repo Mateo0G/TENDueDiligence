@@ -1,0 +1,1070 @@
+{
+ "Executive Summary": {
+  "_intro": {
+   "words": 0,
+   "layout": []
+  },
+  "Sales and Marketing": {
+   "words": 621,
+   "layout": [
+    "1 paragraph"
+   ]
+  },
+  "Financial": {
+   "words": 555,
+   "layout": [
+    "1 paragraph"
+   ]
+  },
+  "Team": {
+   "words": 801,
+   "layout": [
+    "1 paragraph"
+   ]
+  },
+  "Intellectual Property": {
+   "words": 487,
+   "layout": [
+    "1 paragraph"
+   ]
+  },
+  "Corporate Documents": {
+   "words": 789,
+   "layout": [
+    "1 paragraph"
+   ]
+  },
+  "Contracts": {
+   "words": 677,
+   "layout": [
+    "1 paragraph"
+   ]
+  }
+ },
+ "Commercial and Marketing Report": {
+  "_intro": {
+   "words": 331,
+   "layout": [
+    "paragraphs (3)",
+    "label: Due Diligence Team Assessment",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Sales and Customer Acquisition": {
+   "words": 1080,
+   "layout": [
+    "paragraphs (3)",
+    "sub-heading: Customer letters",
+    "1 paragraph",
+    "table, 13 rows: Organization | Document and date | Setting | What the document states",
+    "source note",
+    "paragraphs (2)"
+   ]
+  },
+  "Business and Revenue Models": {
+   "words": 1182,
+   "layout": [
+    "1 paragraph",
+    "table, 7 rows: Driver | Assumption | Basis and observation",
+    "1 paragraph",
+    "sub-heading: Pricing and reimbursement",
+    "paragraphs (2)",
+    "sub-heading: Revenue forecast",
+    "table, 7 rows: Metric | <year> | <year> | <year> | <year> | <year> | <year>",
+    "paragraphs (3)",
+    "sub-heading: <subheading>",
+    "1 paragraph"
+   ]
+  },
+  "Marketing Plan": {
+   "words": 517,
+   "layout": [
+    "paragraphs (4)"
+   ]
+  },
+  "Provider Survey and Customer Input": {
+   "words": 428,
+   "layout": [
+    "1 paragraph",
+    "table, 9 rows: Finding | Result",
+    "paragraphs (2)"
+   ]
+  },
+  "Market Size Analysis": {
+   "words": 1403,
+   "layout": [
+    "1 paragraph",
+    "table, 3 rows: Segment | Population | Revenue per patient | Market size",
+    "1 paragraph",
+    "sub-heading: Assessment of the TAM",
+    "1 paragraph",
+    "sub-heading: Assessment of the SAM",
+    "1 paragraph",
+    "table, 4 rows: Source | <column> | Comment",
+    "paragraphs (2)",
+    "sub-heading: Assessment of the SOM",
+    "1 paragraph",
+    "table, 5 rows: Case (<year>) | National patients | Share | Patients on {company} | Net revenue",
+    "source note",
+    "sub-heading: Conclusion on market size",
+    "table, 7 rows: Component | Company figure | Team assessment | Rating",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Strengths and Weaknesses of the Sales and Marketing Plan": {
+   "words": 897,
+   "layout": [
+    "sub-heading: Strengths",
+    "table, 9 rows: Strength | Evidence",
+    "sub-heading: Weaknesses",
+    "table, 10 rows: Weakness | Evidence | Mitigation or diligence need"
+   ]
+  },
+  "Commercial Conclusion": {
+   "words": 412,
+   "layout": [
+    "paragraphs (2)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  }
+ },
+ "Financial Report": {
+  "_intro": {
+   "words": 461,
+   "layout": [
+    "paragraphs (3)",
+    "label: Due Diligence Team Assessment",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Assumptions": {
+   "words": 383,
+   "layout": [
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Historical Financial Performance": {
+   "words": 466,
+   "layout": [
+    "1 paragraph",
+    "table, 10 rows: Accrual basis | <year> | <year> | <period>",
+    "paragraphs (3)"
+   ]
+  },
+  "Pro Forma Key Metrics": {
+   "words": 793,
+   "layout": [
+    "table, 12 rows: ($ thousands) | <year> | <year> | <year> | <year> | <year> | <year> | <year>",
+    "1 paragraph",
+    "sub-heading: Derived metrics",
+    "table, 5 rows: Metric | <year> | <year> | <year> | <year> | <year>",
+    "source note",
+    "paragraphs (3)"
+   ]
+  },
+  "Proposed Investment": {
+   "words": 506,
+   "layout": [
+    "1 paragraph",
+    "table, 7 rows: Term | <column>",
+    "paragraphs (2)"
+   ]
+  },
+  "Use of Funds": {
+   "words": 328,
+   "layout": [
+    "1 paragraph",
+    "table, 8 rows: Category | <year> budget | <year> budget",
+    "paragraphs (2)"
+   ]
+  },
+  "Are the Funds Sufficient?": {
+   "words": 1010,
+   "layout": [
+    "1 paragraph",
+    "table, 6 rows: <column> | Cash below zero | <column> | Months of cover",
+    "source note",
+    "1 paragraph",
+    "sub-heading: Series A and Series B",
+    "paragraphs (2)",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Valuation": {
+   "words": 1272,
+   "layout": [
+    "sub-heading: Pre-money valuation and price per share",
+    "1 paragraph",
+    "table, 5 rows: Round | Instrument and cap | Pre-money | Post-money | Price per share | Comment",
+    "paragraphs (2)",
+    "sub-heading: Effect of conversion at the Series A",
+    "1 paragraph",
+    "table, 3 rows: Series A pre-money | Series A price | Step-up over cap price | <column> | New investors' ownership | Founder ownership",
+    "source note",
+    "1 paragraph",
+    "sub-heading: Assessment of the valuation",
+    "paragraphs (2)",
+    "sub-heading: Investor returns",
+    "1 paragraph",
+    "table, 4 rows: <column> | Exit equity value needed | <column> | <column>",
+    "source note"
+   ]
+  },
+  "Reasons to Invest": {
+   "words": 210,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Risks When Investing": {
+   "words": 358,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Financial Conclusion": {
+   "words": 411,
+   "layout": [
+    "1 paragraph",
+    "table, 7 rows: # | Follow-up item | Why it matters"
+   ]
+  }
+ },
+ "Science and Technology Report": {
+  "_intro": {
+   "words": 381,
+   "layout": [
+    "paragraphs (3)",
+    "label: Due Diligence Team Assessment",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Technical Report": {
+   "words": 1576,
+   "layout": [
+    "1 paragraph",
+    "label: Due Diligence Team Assessment",
+    "paragraphs (2)",
+    "label: Details Provided by {company}",
+    "sub-heading: Technical Summary",
+    "paragraphs (2)",
+    "sub-heading: How the Technology Works",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "sub-heading: Development Timeline, <year>",
+    "table, 7 rows: Month | Milestone reported by the Company",
+    "1 paragraph",
+    "sub-heading: Performance Data to Date",
+    "table, 6 rows: Study | Sample | N | <column> | <column>",
+    "1 paragraph",
+    "sub-heading: Requirements Versus Evidence",
+    "1 paragraph",
+    "table, 10 rows: Requirement | Target | Best evidence to date | Team view",
+    "1 paragraph"
+   ]
+  },
+  "What Is Unique and Differentiated": {
+   "words": 655,
+   "layout": [
+    "1 paragraph",
+    "table, 6 rows: Differentiator | What it is | Why it matters | Strength of evidence and defensibility",
+    "1 paragraph",
+    "sub-heading: Competitive context",
+    "table, 4 rows: Option | Sample | Result | Position relative to {company}",
+    "1 paragraph"
+   ]
+  },
+  "Technology Risks": {
+   "words": 1114,
+   "layout": [
+    "1 paragraph",
+    "table, 15 rows: # | Risk | Evidence | Rating | Mitigation and diligence need",
+    "source note",
+    "sub-heading: Technology readiness by workstream",
+    "table, 8 rows: Workstream | Status | Comment"
+   ]
+  },
+  "Manufacturing and Supply Chain Report": {
+   "words": 595,
+   "layout": [
+    "1 paragraph",
+    "label: Due Diligence Team Assessment",
+    "1 paragraph",
+    "label: Details Provided by {company}",
+    "sub-heading: Supply Chain Map",
+    "table, 10 rows: Component or service | Current source in the data room | Status | Concentration",
+    "paragraphs (2)"
+   ]
+  },
+  "Issues the Company Might Face with Suppliers and Vendors": {
+   "words": 987,
+   "layout": [
+    "table, 11 rows: # | Issue | Evidence | Impact | Mitigation or diligence need",
+    "1 paragraph",
+    "sub-heading: Overall view on suppliers",
+    "1 paragraph"
+   ]
+  },
+  "Recommended Technical Follow-Up": {
+   "words": 302,
+   "layout": [
+    "table, 10 rows: # | Request | Why it matters",
+    "source note"
+   ]
+  }
+ },
+ "HR Report & Background Check Confirmation": {
+  "_intro": {
+   "words": 4117,
+   "layout": [
+    "paragraphs (3)",
+    "label: Due Diligence Team Assessment",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "label: Strengths observed:",
+    "paragraphs (5)",
+    "label: Investors should note:",
+    "paragraphs (6)",
+    "label: Pre-funding recommendations",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "label: Post-funding recommendations",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "label: Details Provided by {company}",
+    "sub-heading: Board of Directors and Board Observers",
+    "table, 6 rows: Name | Position | Since / basis | Background and interests",
+    "1 paragraph",
+    "sub-heading: Management and Employees",
+    "table, 4 rows: Name | Title | Status and date | Experience and holdings",
+    "source note",
+    "sub-heading: Consultants, Technical and Clinical Advisors",
+    "table, 9 rows: Name | Role | Engagement | Notes",
+    "1 paragraph",
+    "sub-heading: Advisory Board",
+    "table, 9 rows: Name | Affiliation | Agreement | Notes",
+    "source note",
+    "sub-heading: Former Members",
+    "table, 4 rows: Name | Former role | Departure and terms",
+    "sub-heading: Organization Chart",
+    "source note",
+    "sub-heading: Compensation and Agreements",
+    "table, 4 rows: Group | Agreement type | Terms noted by the Team",
+    "sub-heading: Planned Hires in the Financial Model",
+    "table, 7 rows: Role | Planned start | Model salary | Observation",
+    "1 paragraph"
+   ]
+  },
+  "Management Team Biographies": {
+   "words": 893,
+   "layout": [
+    "paragraphs (8)",
+    "sub-heading: Product Development, Engineering and Regulatory Consultants",
+    "paragraphs (8)",
+    "sub-heading: Clinical and Technical Advisors",
+    "paragraphs (10)"
+   ]
+  },
+  "Board Biographies": {
+   "words": 275,
+   "layout": [
+    "paragraphs (8)"
+   ]
+  },
+  "Advisory Board Biographies": {
+   "words": 405,
+   "layout": [
+    "paragraphs (14)",
+    "source note"
+   ]
+  }
+ },
+ "Legal Review of Corporate and Deal Documents": {
+  "_intro": {
+   "words": 614,
+   "layout": [
+    "paragraphs (3)",
+    "label: Due Diligence Team Assessment",
+    "callout box (1-3 sentences)",
+    "sub-heading: Corporate snapshot",
+    "table, 9 rows: Item | Detail"
+   ]
+  },
+  "Corporate Documents": {
+   "words": 1931,
+   "layout": [
+    "paragraphs (8)",
+    "table, 9 rows: Holder or class | Shares | % outstanding | % fully diluted | Note",
+    "paragraphs (8)"
+   ]
+  },
+  "Deal Documents": {
+   "words": 1281,
+   "layout": [
+    "paragraphs (5)",
+    "table, 8 rows: Holder | Date of note | Principal | Warrant in data room | Relationship",
+    "paragraphs (6)"
+   ]
+  },
+  "Legal Findings and Recommended Actions": {
+   "words": 729,
+   "layout": [
+    "table, 12 rows: # | Finding | Evidence | Rating | Recommended action",
+    "source note"
+   ]
+  },
+  "Documentation Checklist": {
+   "words": 552,
+   "layout": [
+    "1 paragraph",
+    "table, 21 rows: Document | Status | Comment"
+   ]
+  },
+  "Recommended Legal Follow-Up Before Closing": {
+   "words": 460,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "source note"
+   ]
+  }
+ },
+ "Intellectual Property Report": {
+  "_intro": {
+   "words": 2158,
+   "layout": [
+    "paragraphs (3)",
+    "label: Due Diligence Team Assessment",
+    "sub-heading: IP Review Summary",
+    "paragraphs (2)",
+    "callout box (1-3 sentences)",
+    "sub-heading: Detailed IP Review",
+    "paragraphs (5)",
+    "sub-heading: <subheading>",
+    "table, 2 rows: Priority date | Application No. | Country | Status | Notes",
+    "sub-heading: <subheading>",
+    "table, 1 rows: Priority date | Application No. | Country | Status | Notes",
+    "sub-heading: <subheading>",
+    "table, 1 rows: Priority date | Application No. | Country | Status | Notes",
+    "paragraphs (14)"
+   ]
+  },
+  "Critical Dates": {
+   "words": 170,
+   "layout": [
+    "table, 5 rows: Date | Event and why it matters",
+    "source note"
+   ]
+  },
+  "Strengths of the Intellectual Property": {
+   "words": 373,
+   "layout": [
+    "table, 10 rows: # | Strength | Evidence | Why it matters"
+   ]
+  },
+  "Weaknesses That Competitors May Exploit": {
+   "words": 875,
+   "layout": [
+    "table, 14 rows: # | Weakness | How a competitor could exploit it | Evidence | Mitigation",
+    "1 paragraph"
+   ]
+  },
+  "Recommended IP Follow-Up": {
+   "words": 232,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "source note"
+   ]
+  }
+ },
+ "Competition Report": {
+  "_intro": {
+   "words": 290,
+   "layout": [
+    "paragraphs (3)",
+    "label: Due Diligence Team Assessment",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Competitive Landscape": {
+   "words": 281,
+   "layout": [
+    "1 paragraph",
+    "table, 5 rows: Group | Examples profiled | What they measure | <column>",
+    "source note"
+   ]
+  },
+  "Competitor Profiles": {
+   "words": 2274,
+   "layout": [
+    "sub-heading: <n>. <item name>",
+    "table, 8 rows: Dimension | Assessment",
+    "sub-heading: <n>. <item name>",
+    "table, 8 rows: Dimension | Assessment",
+    "sub-heading: <n>. <item name>",
+    "table, 8 rows: Dimension | Assessment",
+    "sub-heading: <n>. <item name>",
+    "table, 8 rows: Dimension | Assessment",
+    "sub-heading: <n>. <item name>",
+    "table, 8 rows: Dimension | Assessment",
+    "sub-heading: <n>. <item name>",
+    "table, 8 rows: Dimension | Assessment",
+    "sub-heading: <n>. <item name>",
+    "table, 8 rows: Dimension | Assessment",
+    "sub-heading: <n>. <item name>",
+    "table, 8 rows: Dimension | Assessment",
+    "sub-heading: <n>. <item name>",
+    "table, 8 rows: Dimension | Assessment",
+    "sub-heading: <n>. <item name>",
+    "table, 8 rows: Dimension | Assessment"
+   ]
+  },
+  "Comparison of Offerings": {
+   "words": 222,
+   "layout": [
+    "table, 8 rows: Option | Sample | Quantitative | Time to result | Setting | Regulatory status | <column>",
+    "1 paragraph"
+   ]
+  },
+  "Threat Assessment": {
+   "words": 191,
+   "layout": [
+    "table, 10 rows: Competitor | Threat level | Timeframe | Rationale"
+   ]
+  },
+  "Industry Trends": {
+   "words": 320,
+   "layout": [
+    "table, 8 rows: Trend | Evidence | Implication for {company}"
+   ]
+  },
+  "Opportunities and Threats": {
+   "words": 204,
+   "layout": [
+    "table, 6 rows: Opportunities for {company} | Threats to {company}"
+   ]
+  },
+  "Strategic Implications": {
+   "words": 221,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Sources": {
+   "words": 227,
+   "layout": [
+    "paragraphs (2)",
+    "source note"
+   ]
+  }
+ },
+ "Competition Report Supplement": {
+  "_intro": {
+   "words": 331,
+   "layout": [
+    "paragraphs (3)",
+    "label: Due Diligence Team Assessment",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Part A. Advantage of the {company} Solution Over Each Competitor": {
+   "words": 1186,
+   "layout": [
+    "1 paragraph",
+    "table, 10 rows: Competitor | Where {company} has the advantage | Where the competitor is still stronger | Evidence status of {company}'s advantage",
+    "1 paragraph",
+    "sub-heading: Head-to-head scorecard",
+    "1 paragraph",
+    "table, 8 rows: Dimension | <column> | <column> | <column> | <column> | <column> | <column>",
+    "source note",
+    "sub-heading: Which advantages are demonstrated",
+    "table, 7 rows: Claimed advantage | What the data room shows | Status"
+   ]
+  },
+  "Part B. Industry Overview and Major Trends by Sector": {
+   "words": 1189,
+   "layout": [
+    "1 paragraph",
+    "sub-heading: <n>. <item name>",
+    "table, 3 rows: Item | Overview, trends and implications",
+    "sub-heading: <n>. <item name>",
+    "table, 3 rows: Item | Overview, trends and implications",
+    "sub-heading: <n>. <item name>",
+    "table, 3 rows: Item | Overview, trends and implications",
+    "sub-heading: <n>. <item name>",
+    "table, 3 rows: Item | Overview, trends and implications",
+    "sub-heading: <n>. <item name>",
+    "table, 3 rows: Item | Overview, trends and implications"
+   ]
+  },
+  "Part C. Completeness Review of the Competition Report": {
+   "words": 722,
+   "layout": [
+    "1 paragraph",
+    "table, 10 rows: Requested element | Coverage | Finding | Action to close the gap",
+    "sub-heading: Items in the report that need verification",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "sub-heading: Omitted content that affects the analysis",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Part D. Deficiencies of {company} Relative to Competitors": {
+   "words": 670,
+   "layout": [
+    "table, 14 rows: # | Deficiency | Evidence | Competitor that can exploit it | Severity | Remedy",
+    "1 paragraph"
+   ]
+  },
+  "Recommended Next Steps": {
+   "words": 99,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Sources": {
+   "words": 190,
+   "layout": [
+    "paragraphs (2)",
+    "source note"
+   ]
+  }
+ },
+ "Executive Summary of Exit Strategy Findings": {
+  "_intro": {
+   "words": 85,
+   "layout": [
+    "paragraphs (3)"
+   ]
+  },
+  "Key Facts Relevant to Exit": {
+   "words": 184,
+   "layout": [
+    "table, 8 rows: Item | <column>"
+   ]
+  },
+  "Key Findings": {
+   "words": 489,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Reasons to Invest (Exit Perspective)": {
+   "words": 189,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  },
+  "Risks When Investing (Exit Perspective)": {
+   "words": 219,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  }
+ },
+ "Exit Strategy Report": {
+  "_intro": {
+   "words": 30,
+   "layout": [
+    "paragraphs (2)",
+    "label: Due Diligence Team Assessment"
+   ]
+  },
+  "Proposed Exit Strategy": {
+   "words": 493,
+   "layout": [
+    "1 paragraph",
+    "table, 5 rows: Inflection point | Target timing | What it proves to an acquirer | Likely buyer type | Company / comparable value basis",
+    "paragraphs (3)"
+   ]
+  },
+  "Comparable Transactions Cited by {company}": {
+   "words": 490,
+   "layout": [
+    "1 paragraph",
+    "table, 3 rows: Target | Acquirer | Date | Reported value | Stage at exit / relevance to {company} | <column>",
+    "paragraphs (2)"
+   ]
+  },
+  "Five Additional Comparable Exits": {
+   "words": 604,
+   "layout": [
+    "1 paragraph",
+    "table, 5 rows: Company | Acquirer | Date | Reported value | Business at exit / relevance to {company} | <column>",
+    "paragraphs (2)"
+   ]
+  },
+  "Estimated ROI to {company} Investors Based on Comparable Exits": {
+   "words": 836,
+   "layout": [
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "table, 10 rows: Comparable analog applied to {company} | Implied {company} exit value | Assumed exit date | <column> | <column> | <column> | Planned Series A MOIC",
+    "1 paragraph",
+    "sub-heading: Risk-Weighted View",
+    "1 paragraph",
+    "table, 6 rows: Outcome group | Probability (team judgment) | <column> | Contribution to expected MOIC",
+    "paragraphs (2)"
+   ]
+  },
+  "Strengths and Weaknesses of the Proposed Exit Plan": {
+   "words": 749,
+   "layout": [
+    "sub-heading: Strengths",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "sub-heading: Weaknesses",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  }
+ },
+ "Potential Acquirers Report": {
+  "_intro": {
+   "words": 681,
+   "layout": [
+    "paragraphs (2)",
+    "label: Due Diligence Team Assessment",
+    "1 paragraph",
+    "table, 11 rows: Potential acquirer | Type | Strategic rationale for acquiring {company} | Recent evidence of appetite / current position | Fit / likelihood",
+    "1 paragraph"
+   ]
+  },
+  "Most Likely Exit Paths": {
+   "words": 172,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  }
+ },
+ "Exit Strategy Recommendations": {
+  "_intro": {
+   "words": 25,
+   "layout": [
+    "paragraphs (2)"
+   ]
+  },
+  "Recommendations": {
+   "words": 238,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)"
+   ]
+  }
+ },
+ "Legal Review of Corporate, Contract and Deal Documents": {
+  "_intro": {
+   "words": 236,
+   "layout": [
+    "paragraphs (2)",
+    "label: Due Diligence Team Assessment",
+    "1 paragraph"
+   ]
+  },
+  "Corporate Documents": {
+   "words": 651,
+   "layout": [
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "1 paragraph"
+   ]
+  },
+  "Material Contracts": {
+   "words": 2801,
+   "layout": [
+    "sub-heading: Employment Agreements",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "sub-heading: Consulting and Development Agreements",
+    "1 paragraph",
+    "table, 12 rows: Counterparty / role | Date; term | Compensation and notable terms",
+    "sub-heading: Advisory Agreements",
+    "1 paragraph",
+    "sub-heading: Separation Agreements",
+    "1 paragraph",
+    "sub-heading: Option Holders Without Agreements in the Data Room",
+    "1 paragraph",
+    "sub-heading: Supplier, Manufacturing and Facility Agreements",
+    "table, 5 rows: Agreement | Date / status | Key terms and observations",
+    "sub-heading: Non-Disclosure Agreements",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "sub-heading: Government Grants",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "sub-heading: <subheading>",
+    "paragraphs (2)"
+   ]
+  },
+  "Deal Documents": {
+   "words": 913,
+   "layout": [
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "sub-heading: <subheading>",
+    "table, 9 rows: Term | Provision",
+    "sub-heading: <subheading>",
+    "1 paragraph",
+    "sub-heading: Executed notes",
+    "table, 8 rows: Holder | Principal | Date | Relationship to company",
+    "1 paragraph",
+    "sub-heading: <subheading>",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "1 paragraph"
+   ]
+  },
+  "Summary of Findings and Documents Requested": {
+   "words": 602,
+   "layout": [
+    "table, 14 rows: Finding | Priority | Recommended action / document requested",
+    "1 paragraph"
+   ]
+  }
+ },
+ "Regulatory and Project Plan Report": {
+  "_intro": {
+   "words": 187,
+   "layout": [
+    "paragraphs (2)",
+    "label: Due Diligence Team Assessment",
+    "1 paragraph"
+   ]
+  },
+  "Project Background": {
+   "words": 154,
+   "layout": [
+    "paragraphs (2)"
+   ]
+  },
+  "Product Description": {
+   "words": 287,
+   "layout": [
+    "sub-heading: Finished Product Description",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "sub-heading: Proposed Intended Use",
+    "1 paragraph"
+   ]
+  },
+  "Regulatory Path": {
+   "words": 263,
+   "layout": [
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "1 paragraph"
+   ]
+  },
+  "Regulatory Strategy": {
+   "words": 262,
+   "layout": [
+    "1 paragraph",
+    "table, 4 rows: Phase | Regulatory action | Market enabled | Company target",
+    "paragraphs (2)"
+   ]
+  },
+  "Completed Activities": {
+   "words": 769,
+   "layout": [
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "paragraphs (2)"
+   ]
+  },
+  "Quality Management System": {
+   "words": 283,
+   "layout": [
+    "paragraphs (2)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "callout box (1-3 sentences)",
+    "1 paragraph"
+   ]
+  },
+  "Clinical Studies and IRB": {
+   "words": 279,
+   "layout": [
+    "paragraphs (2)"
+   ]
+  },
+  "Project Timeline": {
+   "words": 766,
+   "layout": [
+    "1 paragraph",
+    "table, 7 rows: Milestone | Company target | Due diligence team comment",
+    "paragraphs (2)",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph",
+    "callout box (1-3 sentences)",
+    "1 paragraph"
+   ]
+  },
+  "Conclusion/Summary": {
+   "words": 236,
+   "layout": [
+    "sub-heading: Regulatory",
+    "1 paragraph",
+    "sub-heading: Project Plan",
+    "1 paragraph"
+   ]
+  }
+ }
+}

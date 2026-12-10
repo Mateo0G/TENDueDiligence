@@ -17,6 +17,7 @@ Cost model (see also app/usage.py, which records every call's real cost):
 import json
 import logging
 import os
+import pathlib
 
 import anthropic
 
@@ -43,7 +44,7 @@ RESEARCH_MODEL = model_config.RESEARCH_MODEL
 READ_MODEL = model_config.READ_MODEL
 DRAFTING_EFFORT = os.environ.get("DRAFTING_EFFORT", "medium")
 # Sonnet 5 runs adaptive thinking by default; its hidden reasoning was about
-# half of all drafting output tokens. A/B on the CARI room (financial_1,
+# half of all drafting output tokens. A/B on the reference data room (financial_1,
 # corp_legal, competition_1): with it off, output tokens fell 50-60% at the
 # same visible length and equal-or-better golden facts (11 vs 9, 11 vs 10,
 # 3 vs 3) -- so off by default. DRAFTING_THINKING=adaptive turns it back on;
@@ -125,15 +126,15 @@ Rules:
 - Quote figures, dates, names, titles, share counts, prices and terms exactly \
 as written. Never infer or estimate anything the text does not say.
 - End every list item with its page reference in parentheses, e.g. \
-"Conversion price $1.513 per share (p. 3)". Pages are marked [page N].
+"Conversion price $0.842 per share (p. 3)". Pages are marked [page N].
 - A page marked as identical to another document's page was read there; do \
 not guess its content.
 - executed: "true" only if the signature pages show signatures, e-signature \
 marks (DocuSign/Carta envelope IDs, "/s/") or the text says it was signed; \
 "false" for drafts, forms and unsigned copies; "unclear" otherwise.
-- Describe products and technology exactly as the document does (do not call \
-a whole-blood test a fingerstick test unless the document does).
-- people: every person named, with role as this document states it (and dates -- e.g. "advisory board member until Dec 2025", never upgrade an advisor to a director), prior employers from bios/resumes, equity (shares, options, strike, vesting) and compensation as stated -- so conflicts of interest and competitor backgrounds can be found across documents.
+- Describe products and technology exactly as the document does (do not \
+substitute a familiar-sounding description the document does not use).
+- people: every person named, with role as this document states it (and dates -- e.g. "advisory board member until <date>", never upgrade an advisor to a director), prior employers from bios/resumes, equity (shares, options, strike, vesting) and compensation as stated -- so conflicts of interest and competitor backgrounds can be found across documents.
 - agreements: every agreement, engagement, order or letter this document evidences: counterparty, type, date, fee/economics, executed.
 - performance_metrics: analytical/clinical figures (recovery %, CV by level, LoD, correlation, sensitivity) with matrix (whole blood, plasma...) and n.
 - ip_events: every patent/application number with each event (filed, assignment executed, assignment recorded, published), date and reel/frame.
@@ -158,7 +159,7 @@ By document type:
 - Spreadsheets: for EVERY sheet, the key line items by year (revenue, \
 EBITDA, net income, cash, capital needed, headcount) and, for scenario or \
 sensitivity tabs, each scenario's name with its revenue, EBITDA and capital \
-need -- e.g. "Scenario 'Downside 10% + 12-mo delay': 2032 revenue $14.5M; \
+need -- e.g. "Scenario 'Downside, 18-month delay': final-year revenue $9.2M; \
 capital need up to $11.9M (Sheet: Scenarios)". Cap tables: holders, shares, \
 % outstanding and fully diluted, option pool.
 - Financing documents: amount, price/cap/discount, interest, maturity, \
@@ -564,19 +565,19 @@ How the Team writes:
 - Every factual statement is grounded in the dataroom evidence pack, the \
 pitch deck, the Key Facts sheet, or the web research memo (cite public \
 sources by publisher and date). Use exact figures, dates, names, titles, \
-share counts, prices and terms -- "$280,000 of the $1.0 million note is \
+share counts, prices and terms -- "$85,000 of the $350,000 SAFE round is \
 funded", not "the round is partly funded". Never invent or estimate a \
 number the sources don't support.
 - Name the document a fact comes from when it matters, the way the Team \
-does: "per the financial model dated October 25, 2026", "the signed offer \
-letter", "the April 2025 Pre-Submission minutes".
+does: "per the financial model dated <date>", "the signed offer \
+letter", "the regulator's meeting minutes of <date>".
 - When sources disagree, use the most recent, executed, or most \
 authoritative version (as the Key Facts sheet resolves it) and say what \
 the other version said if the difference matters to an investor.
 - Describe the product, technology, specimen/input, and business model \
 exactly as the company's latest technical documents do. Do not substitute \
-a familiar-sounding description (e.g. calling a whole-blood test a \
-fingerstick test) unless the documents say so.
+a familiar-sounding description (e.g. calling an implanted sensor a \
+wearable, or an enterprise license a subscription) unless the documents say so.
 - Separate what the company states from what the Team concludes: "The \
 Company states...", "The Team considers...". Assessments are the Team's.
 - When the evidence lacks something this section would normally cover, say \
@@ -591,14 +592,15 @@ the evidence pack: every document listed there IS in the data room, with \
 its signature status. Never mention search tools, search limits or caps; \
 where public information is thin, name the specific follow-up instead.
 - Unsigned, draft, or non-binding documents are identified as such.
-- Depth: match the reference report -- each part states its target length; \
+- Depth: each part states its target length; \
 reach it with substance, not padding. Tables are used for anything with several attributes per \
 item (rosters, agreements, financials by year, comparables, timelines, \
 checklists), and every row is filled from the sources.
 
-The reference report excerpts you are shown are from a DIFFERENT company. \
-Use them only for structure, voice, depth, and table design; never copy \
-their facts, names, or figures.
+The layout lines you are shown describe how the Team usually structures \
+each part (callout boxes, tables and their columns, sub-headings). Follow \
+that structure where this company's evidence supports it; all content comes \
+from this company's sources.
 
 Output format: JSON only, matching the schema. Return one entry in \
 `sections` for each section_key you are asked for, and no others. Each \
@@ -615,11 +617,17 @@ is added for you.
 """
 
 
+# General rules for assessments and severities (stage-appropriate gaps,
+# company figure first, ...). Part of the cached system prefix.
+CALIBRATION_GUIDE = (pathlib.Path(__file__).resolve().parent.parent / "prompts" / "calibration_guide.md"
+                     ).read_text(encoding="utf-8")
+
+
 def drafting_system_blocks(context: str) -> list[dict]:
     """The shared, cached prefix. Must be byte-identical across a job's
     calls -- `context` comes from storage (evidence.drafting_context)."""
     return [
-        {"type": "text", "text": SYSTEM_PROMPT},
+        {"type": "text", "text": SYSTEM_PROMPT + "\n" + CALIBRATION_GUIDE},
         {"type": "text", "text": context, "cache_control": CACHE_TTL},
     ]
 
@@ -758,49 +766,6 @@ def build_qa_request(spec: QASpec, company_name: str, report_text: str, dataroom
 def score_assessment(spec: QASpec, company_name: str, report_text: str, dataroom_text: str) -> QAScoreOutput:
     response = _create(_client(), f"qa:{spec.task_key}", **build_qa_request(spec, company_name, report_text, dataroom_text))
     return parse_structured_response(response, QAScoreOutput)
-
-
-# ------------------------------------------------------------- golden eval --
-
-class _GoldenVerdict(__import__("pydantic").BaseModel):
-    id: str
-    present: bool
-    evidence: str
-
-
-class _GoldenVerdicts(__import__("pydantic").BaseModel):
-    verdicts: list[_GoldenVerdict]
-
-
-def grade_golden_facts(items: list[tuple[str, str, list[str]]], texts: dict[str, str]) -> dict[str, dict]:
-    """items: (fact id, claim, report keys); texts: report key -> text. One
-    Haiku call decides whether the named reports state each claim (same
-    substance; wording may differ). Each report's text is included once,
-    with the facts to check against it. Returns id -> {present, evidence}."""
-    by_reports: dict[tuple, list] = {}
-    for fid, claim, reports in items:
-        by_reports.setdefault(tuple(reports), []).append((fid, claim))
-    used = {r for reports in by_reports for r in reports}
-    parts = [f"=== Report: {r} ===\n{texts.get(r, '')}" for r in sorted(used)]
-    for reports, facts in by_reports.items():
-        parts.append(f"=== Facts to check in report(s) {', '.join(reports)} ===\n"
-                     + "\n".join(f"- [{fid}] {claim}" for fid, claim in facts))
-    response = _create(
-        _client(), "eval:golden",
-        model=READ_MODEL,
-        **model_config.no_thinking(READ_MODEL),
-        max_tokens=8000,
-        system=("You check whether a due diligence report states specific facts. A fact is present only if the "
-                "report states its substance correctly (figures, names and dates must match; wording may differ). "
-                "A report that says the fact is missing, unconfirmed or unknown does NOT state it. "
-                "Respond with JSON only."),
-        output_config=_output_config(_GoldenVerdicts, None, READ_MODEL),
-        messages=[{"role": "user", "content": (
-            "For each fact below, return a verdict with its id, whether the report text states it, and a short "
-            "quote (<= 30 words) as evidence (\"\" if absent).\n\n" + "\n\n".join(parts))}],
-    )
-    out = parse_structured_response(response, _GoldenVerdicts)
-    return {v.id: {"present": v.present, "evidence": v.evidence} for v in out.verdicts}
 
 
 # ------------------------------------------------------ document families --
@@ -1010,7 +975,7 @@ def analyze_gaps(company_name: str, report_text: str, qa_summary_text: str) -> G
         model=GAP_MITIGATION_MODEL,
         **model_config.no_thinking(GAP_MITIGATION_MODEL),
         max_tokens=32000,
-        system=GAP_ANALYSIS_SYSTEM_PROMPT,
+        system=GAP_ANALYSIS_SYSTEM_PROMPT + "\n" + CALIBRATION_GUIDE,
         output_config=_output_config(GapAnalysisOutput, "medium", GAP_MITIGATION_MODEL),
         messages=[{"role": "user", "content": prompt}],
     )

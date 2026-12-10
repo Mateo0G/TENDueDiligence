@@ -101,9 +101,12 @@ def required_facts(job: dict) -> list[dict]:
             req.append({"report": "ip", "token": num, "fact":
                         f"{ev.get('number')}: {ev.get('event')} {ev.get('date')}"
                         + (f" (reel/frame {ev['reel_frame']})" if ev.get("reel_frame") else "")})
+    kf = job.get("key_facts") or {}
+    own = {w for n in (job.get("company_name"), kf.get("legal_name"), kf.get("short_name")) if n
+           for w in re.findall(r"[a-z0-9]{3,}", n.lower()) if w not in ("inc", "llc", "corp", "the", "health")}
     for a in (r.get("agreements") or [])[:40]:
         cp = (a.get("counterparty") or "").split(",")[0].strip()
-        if len(cp) > 3 and "cari" not in cp.lower():
+        if len(cp) > 3 and not any(t in cp.lower() for t in own):
             req.append({"report": "contracts", "token": cp, "fact":
                         f"{a.get('type')} with {a.get('counterparty')} ({a.get('date')}"
                         + (f", fee {a['fee']}" if a.get("fee") else "") + f", executed: {a.get('executed')})"})

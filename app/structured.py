@@ -25,6 +25,8 @@ import re
 import openpyxl
 
 from app import repo, storage
+from calc import Note, priced_round
+from calc.cash import runway
 
 log = logging.getLogger("structured")
 
@@ -54,9 +56,10 @@ def _low(v) -> str:
 
 
 def _money(v: float) -> str:
-    if abs(v) >= 1_000_000:
-        return f"${v / 1_000_000:,.1f} million"
-    return f"${v:,.0f}"
+    sign, v = ("-" if v < 0 else ""), abs(v)
+    if v >= 1_000_000:
+        return f"{sign}${v / 1_000_000:,.1f} million"
+    return f"{sign}${v:,.0f}"
 
 
 def _rows(ws) -> list[list]:
@@ -230,6 +233,163 @@ def parse_tables(wb) -> dict:
     return out
 
 
+def parse_note_details(wb) -> list[dict]:
+    """Per-note tables (holder, issue date, amount/principal, interest rate),
+    each under its round's title row. Returns one group per table:
+    {"label", "notes": [{"holder", "date", "principal", "rate"}], "converted"}.
+    A group whose rows already show conversion shares has converted."""
+    groups = []
+    for ws in wb.worksheets:
+        rows = _rows(ws)
+        label = ""
+        i = 0
+        while i < len(rows):
+            row = rows[i]
+            texts = [_txt(c) for c in row if _txt(c)]
+            low = [_low(c) for c in row]
+            if len(texts) == 1 and not any(isinstance(c, (int, float, dt.datetime)) for c in row if c is not None):
+                label = texts[0]
+            if any("issue date" in h for h in low) and any(("amount" in h or "principal" in h) for h in low) \
+                    and any("interest" in h and "rate" in h for h in low):
+                header = [_txt(c) for c in row]
+                dc, rc = _col(header, "issue date"), _col(header, "interest rate")
+                ac = next((c for c in (_col(header, "amount"), _col(header, "principal")) if c is not None), None)
+                sc = next((c for c in (_col(header, "shares upon conversion"), _col(header, "conversion shares"))
+                           if c is not None), None)
+                notes, converted = [], False
+                j = i + 1
+                while j < len(rows):
+                    r = rows[j]
+                    name = _txt(r[0]) if r else ""
+                    if name.lower().startswith("total") or (j > i + 1 and not any(c is not None for c in r)):
+                        break
+                    date, amt = (r[dc] if dc is not None and dc < len(r) else None), (_num(r[ac]) if ac is not None and ac < len(r) else None)
+                    if isinstance(date, dt.datetime) and amt:
+                        rate = _num(r[rc]) if rc is not None and rc < len(r) else None
+                        notes.append({"holder": name, "date": date.date().isoformat(), "principal": amt,
+                                      "rate": rate if rate is None or rate < 1 else rate / 100})
+                        if sc is not None and sc < len(r) and _num(r[sc]):
+                            converted = True
+                    elif notes and (len([c for c in r if c is not None]) == 1):
+                        break  # next group's title row
+                    j += 1
+                if notes:
+                    groups.append({"label": label, "notes": notes, "converted": converted, "sheet": ws.title})
+                i = j
+                continue
+            i += 1
+    return groups
+
+
+_CASH_ROW = re.compile(
+    r"(cumulative|ending|closing|end of (the )?month|month.end)\s+cash|cash\s+(balance|at end|on hand|position)"
+    r"|(total\s+)?funds\s+(remaining|available)[^a-z]*month.end|ending\s+balance", re.I)
+
+
+def _as_date(v) -> dt.date | None:
+    if isinstance(v, dt.datetime):
+        return v.date()
+    if isinstance(v, dt.date):
+        return v
+    if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v.strip()):
+        return _date(v.strip())
+    return None
+
+
+def parse_cash_series(wb) -> list[dict]:
+    """Monthly ending-cash rows: a row labelled like "cumulative cash
+    balance" / "ending cash" / "funds remaining, month-end" under a header
+    row of >= 3 dates spaced about a month apart. Returns
+    [{"label", "case", "sheet", "series": [(iso date, value)]}]; "case" is the
+    nearest section title above the row (e.g. a scenario or budget case)."""
+    out = []
+    for ws in wb.worksheets:
+        dates: dict[int, dt.date] = {}
+        case = ""
+        for row in _rows(ws):
+            cells = [c for c in row if c is not None and _txt(c)]
+            if len(cells) == 1 and isinstance(cells[0], str):
+                case = _txt(cells[0])
+                continue
+            row_dates = {k: d for k, c in enumerate(row) if (d := _as_date(c))}
+            if len(row_dates) >= 3:
+                dates = row_dates
+                continue
+            label = next((_txt(c) for c in row if isinstance(c, str) and _txt(c)), "")
+            if not dates or not label or not _CASH_ROW.search(label):
+                continue
+            pts = sorted((dates[k], v) for k, c in enumerate(row)
+                         if k in dates and isinstance(c, (int, float)) and not isinstance(c, bool)
+                         for v in [float(c)])
+            if len(pts) < 6:
+                continue
+            gaps = sorted((b[0] - a[0]).days for a, b in zip(pts, pts[1:]))
+            if not 25 <= gaps[len(gaps) // 2] <= 35:
+                continue  # annual or quarterly totals, not a monthly series
+            out.append({"label": label, "case": case, "sheet": ws.title,
+                        "series": [(d.isoformat(), v) for d, v in pts]})
+    return out
+
+
+def _cash_facts(series: list[dict]) -> list[str]:
+    facts = []
+    for s in series[:8]:
+        pts = [(_date(d), v) for d, v in s["series"]]
+        r = runway(pts)
+        first, last = pts[0][0], pts[-1][0]
+        where = f"'{s['label']}'" + (f", {s['case']}" if s.get("case") else "") + f" ({s['file']}, {s['sheet']})"
+        end = (f"it first falls below zero in {r['cash_out_month']:%B %Y}" if r["cash_out_month"]
+               else f"it stays above zero through {last:%B %Y}, the last month shown")
+        facts.append(f"COMPUTED: monthly cash series {where}, {first:%B %Y} to {last:%B %Y}: low point "
+                     f"{_money(r['low'])} in {r['low_month']:%B %Y}; {end}.")
+    return facts
+
+
+_COVERAGE = [
+    re.compile(r"(\d{1,2}(?:\.\d+)?)\s?%\)?\s+(?:warrant\s+)?coverage", re.I),
+    re.compile(r"equal to [\w\- ]{0,40}\(?(\d{1,2}(?:\.\d+)?)\s?%\)?\s+of\s+(?:the\s+)?(?:holder.s\s+)?"
+               r"(?:aggregate\s+)?(?:principal|purchase|original|note)", re.I),
+]
+_COVERED = re.compile(r"(?:on|of|with|for)\s+the\s+first\s+\$\s?(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|million|m)?\b"
+                      r"(?:\s+(?:of|in)\s+(?:the\s+)?(?:notes?|principal|investment|round|financing))?", re.I)
+_TERMS_DOC = re.compile(r"note|warrant|term ?sheet|subscription|side letter|consent|resolution", re.I)
+
+
+def _money_value(num: str, scale: str | None) -> float:
+    v = float(num.replace(",", ""))
+    scale = (scale or "").lower()
+    return v * (1e3 if scale in ("k", "thousand") else 1e6 if scale in ("m", "million") else 1)
+
+
+def note_terms(job_id) -> dict:
+    """Warrant coverage terms of the note round, read from the text of note,
+    warrant, term-sheet and board-consent documents:
+    {"coverage", "covered", "file", "covered_file"}. The percentage and the
+    covered principal often sit in different documents (warrant form vs
+    board consent)."""
+    out: dict = {}
+    for p in repo.list_document_pages(job_id):
+        name = p.get("source_path") or p["original_filename"]
+        if not _TERMS_DOC.search(name):
+            continue
+        t = " ".join((p["text"] or "").split())
+        if "coverage" not in out:
+            for rx in _COVERAGE:
+                m = rx.search(t)
+                if m and "warrant" in (t[max(0, m.start() - 600): m.end() + 200] + name).lower():
+                    out.update(coverage=float(m.group(1)) / 100, file=name)
+                    break
+        if "covered" not in out:
+            for m in _COVERED.finditer(t):
+                ctx = t[max(0, m.start() - 400): m.end() + 200].lower()
+                if "warrant" in ctx:
+                    out.update(covered=_money_value(m.group(1), m.group(2)), covered_file=name)
+                    break
+        if "coverage" in out and "covered" in out:
+            break
+    return out if "coverage" in out else {}
+
+
 # ------------------------------------------------------------- compute --
 
 def _as_of(wb) -> str:
@@ -245,6 +405,8 @@ def _as_of(wb) -> str:
 def compute(job_id) -> dict:
     """Parse every spreadsheet of the job and derive the required facts."""
     caps, prices, tables = [], {}, {"rounds": [], "grants": [], "scenarios": []}
+    note_groups: list[dict] = []
+    cash: list[dict] = []
     for f in repo.list_dataroom_files(job_id):
         if not f["original_filename"].lower().endswith((".xlsx", ".xlsm")):
             continue
@@ -265,8 +427,21 @@ def compute(job_id) -> dict:
         t = parse_tables(wb)
         for k in tables:
             tables[k] += [{**x, "file": name} for x in t[k]]
+        for g in parse_note_details(wb):
+            key = tuple(sorted((n["holder"], n["date"], n["principal"]) for n in g["notes"]))
+            if key not in {tuple(sorted((n["holder"], n["date"], n["principal"]) for n in x["notes"])) for x in note_groups}:
+                note_groups.append({**g, "file": name})
+        for c in parse_cash_series(wb):
+            if c["series"] not in [x["series"] for x in cash]:
+                cash.append({**c, "file": name})
     cap = max(caps, key=lambda c: (bool(c.get("plan_pool")), c["fully_diluted"] or 0)) if caps else None
-    out = {"cap_table": cap, "preferred_prices": prices, **tables, "facts": []}
+    try:
+        terms = note_terms(job_id)
+    except Exception as exc:
+        log.warning("note terms: %s", exc)
+        terms = {}
+    out = {"cap_table": cap, "preferred_prices": prices, **tables, "note_groups": note_groups,
+           "note_terms": terms, "cash_series": cash, "facts": []}
     out["facts"] = _facts(out)
     return out
 
@@ -317,23 +492,77 @@ def _facts(s: dict) -> list[str]:
             if p["price"] > conv:
                 facts.append(f"COMPUTED: ${conv:.3f} is {(1 - conv / p['price']) * 100:.0f}% below the {cls} "
                              f"price of ${p['price']:.3f}.")
-        nxt = min(priced, key=lambda r: r.get("date") or "9999") if priced else None
-        if nxt and note.get("amount"):
-            note_shares = note["amount"] / conv
-            price = nxt["pre_money"] / (cap["fully_diluted"] + note_shares)
-            facts.append(
-                f"COMPUTED: {nxt['round']} at {_money(nxt['pre_money'])} pre-money implies about ${price:.2f} per "
-                f"share ({_money(nxt['pre_money'])} / ({cap['fully_diluted']:,.0f} fully diluted + "
-                f"{note_shares:,.0f} shares from converting the full {_money(note['amount'])} {note['round']} at "
-                f"${conv:.3f}); a {price / conv:.1f}x step-up from the conversion price. Warrants, accrued "
-                f"interest or a pool increase would lower this price.")
+        nxt = min((r for r in priced if (r.get("date") or "") > (note.get("date") or "")),
+                  key=lambda r: r.get("date") or "9999", default=None)
+        if nxt:
+            facts += _next_round_facts(s, cap, note, nxt, conv)
     for g in s.get("grants") or []:
         facts.append(f"Grant {g['grant']}{' ' + g['phase'] if g['phase'] else ''}: {_money(g['amount'])}"
                      + (f", awarded {g['date']}" if g.get("date") else "") + f" (per {g['file']}).")
+    facts += _cash_facts(s.get("cash_series") or [])
     for sc in s.get("scenarios") or []:
         vals = "; ".join(f"{k}: {_fmt(v)}" for k, v in sc["values"].items())
         facts.append(f"Scenario '{sc['scenario']}': {vals} (per {sc['file']}, {sc['source']}).")
     return facts
+
+
+def _date(v) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(str(v)[:10])
+    except ValueError:
+        return None
+
+
+def _open_notes(s: dict, note_round: dict) -> tuple[list[Note], list[str]]:
+    """The open note round's notes (latest unconverted group in the note
+    detail tables) plus any unsold remainder of the round, assumed issued on
+    the round's scheduled close date. Returns (notes, statements)."""
+    groups = [g for g in s.get("note_groups") or [] if not g.get("converted")]
+    if not groups:
+        return [], []
+    g = max(groups, key=lambda x: max(n["date"] for n in x["notes"]))
+    notes = [Note(n["principal"], _date(n["date"]), n["rate"] or 0.0, n["holder"]) for n in g["notes"] if _date(n["date"])]
+    sold = sum(n.principal for n in notes)
+    lines = [f"{len(notes)} notes totaling {_money(sold)} issued ({g['label'] or 'open note round'}, per {g['file']})"]
+    unsold = (note_round.get("amount") or 0) - sold
+    close = _date(note_round.get("date"))
+    rate = notes[0].rate if notes else 0.0
+    if unsold > 0 and close:
+        notes.append(Note(unsold, close, rate, "unsold remainder", assumed=True))
+        lines.append(f"the unsold {_money(unsold)} of the {_money(note_round['amount'])} round assumed issued on "
+                     f"{close.isoformat()} (the round's scheduled close in {note_round['file']})")
+    return notes, lines
+
+
+def _next_round_facts(s: dict, cap: dict, note_round: dict, nxt: dict, conv: float) -> list[str]:
+    """The next priced round's price per share via calc.priced_round:
+    current FD + note conversion shares (principal + accrued simple interest
+    to the round date) + warrant shares, with the share base printed."""
+    notes, lines = _open_notes(s, note_round)
+    when = _date(nxt.get("date"))
+    if not notes or not when:
+        # Without per-note detail: convert the round's principal, no interest, and say so.
+        note_shares = (note_round.get("amount") or 0) / conv
+        price = nxt["pre_money"] / (cap["fully_diluted"] + note_shares)
+        return [f"COMPUTED: {nxt['round']} at {_money(nxt['pre_money'])} pre-money implies about ${price:.2f} per "
+                f"share = {_money(nxt['pre_money'])} / ({cap['fully_diluted']:,.0f} fully diluted + "
+                f"{note_shares:,.0f} note conversion shares at ${conv:.3f}); accrued interest and warrants not "
+                f"included (no per-note detail in the data room); a {price / conv:.1f}x step-up."]
+    terms = s.get("note_terms") or {}
+    r = priced_round(nxt["pre_money"], cap["fully_diluted"], notes, when, note_round["pre_money"],
+                     discount=note_round.get("discount"), warrant_coverage=terms.get("coverage"),
+                     warrant_covered_principal=terms.get("covered"))
+    warrant_note = (f"warrants at {terms['coverage'] * 100:.0f}% coverage (per {terms['file']})"
+                    + (f" on the first {_money(terms['covered'])} of notes (per {terms['covered_file']})"
+                       if terms.get("covered") else "")) if terms.get("coverage") else \
+        "no warrant coverage terms found in the documents, so warrant shares are excluded"
+    return [
+        f"COMPUTED: {nxt['round']} at {_money(nxt['pre_money'])} pre-money implies about ${r.price_per_share:.2f} per "
+        f"share = {_money(nxt['pre_money'])} / {r.share_base:,.0f} pre-money fully diluted shares "
+        f"({r.components()}); a {r.step_up_from_conversion:.1f}x step-up from the ${r.conversion_price:.3f} "
+        f"conversion price. Basis: {'; '.join(lines)}; {notes[0].rate * 100:g}% simple interest (actual/365) "
+        f"accrued to the round date {when.isoformat()}; {warrant_note}. A pool increase in the round would lower "
+        f"the price further."]
 
 
 def _fmt(v) -> str:

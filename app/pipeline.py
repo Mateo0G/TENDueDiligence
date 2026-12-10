@@ -357,8 +357,8 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
     title = report.title.format(company=company_name)
     excerpt = style_excerpt(report.style_h1, [report.sub(s).style_h2 for s in spec.subs])
     lines = [
-        "### Reference report: how the Team wrote this part for another company",
-        excerpt or "(no reference excerpt for this part)",
+        "### Layout of these parts in the Team's reports (structure only -- the content must be this company's own)",
+        excerpt or "(no layout reference for this part)",
         "",
         f"### Your task: {title}" + (f" -- {report.header}" if report.header else ""),
         f"Write the following parts of {company_name}'s \"{title}\". Produce exactly one entry in "
@@ -370,8 +370,8 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
         heading = ("the report's opening (before its first subsection)" if sub_key == INTRO
                    else f'"{sub.title.format(company=company_name)}"')
         words = reference_words(report.style_h1, sub.style_h2)
-        length = (f" Length: about {min(max(words, 150), 1800):,} words including tables -- the reference "
-                  f"report's length for this part; go shorter only where the evidence is thin, and no longer."
+        length = (f" Length: about {min(max(words, 150), 1800):,} words including tables -- the Team's usual "
+                  f"length for this part; go shorter where the evidence is thin, and no longer."
                   if words else "")
         lines.append(f'- section_key "{key}": {heading}. {sub.guidance.format(company=company_name)}{length}')
     if spec.produces_intro():
