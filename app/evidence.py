@@ -251,7 +251,9 @@ def _structured_block(job: dict) -> str:
     sf = job.get("structured_facts") or {}
     out = structured.render(sf) or "(no spreadsheet facts parsed)"
     led = ledger.render(sf.get("ledger"))
-    return out + ("\n\n" + led if led else "")
+    from app import rosters
+    reg = rosters.render_register((job.get("rosters") or {}).get("register"))
+    return out + ("\n\n" + led if led else "") + ("\n\n" + reg if reg else "")
 
 
 def build_drafting_context(job_id) -> str:

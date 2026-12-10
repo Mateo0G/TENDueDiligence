@@ -27,7 +27,7 @@ log = logging.getLogger("verify")
 
 FORBIDDEN = re.compile(r"not established|not populated|search tool|tool (failed|was unavailable|unavailable)|"
                        r"search (cap|limit)|cap was reached|could not be (searched|researched)", re.I)
-CLAIM_HINT = re.compile(r"\d|\b(director|board|advis|investigator|founder|ceo|cfo|officer|consultant|filed|"
+CLAIM_HINT = re.compile(r"\d|\b(director|board|observer|chair|advis|investigator|founder|ceo|cfo|officer|consultant|filed|"
                         r"executed|signed|pool|reserved)\b", re.I)
 SENTENCES_PER_CALL = 120
 
@@ -150,8 +150,11 @@ def fact_store(job: dict) -> str:
             for f in files if (f.get("digest") or {}).get("is_current") and (f["digest"] or {}).get("family_history")]
     if hist:
         parts.append("### Current versions of document families\n" + "\n".join(hist))
+    reg = rosters.render_register((job.get("rosters") or {}).get("register"))
     people = (job.get("rosters") or {}).get("people") or []
-    if people:
+    if reg:
+        parts.append(reg)
+    elif people:
         parts.append("### People and their roles as the documents state them\n" + "\n".join(
             f"- {p['name']}: {'; '.join(p['roles'])[:240]}" for p in people[:120]))
     return "\n\n".join(p for p in parts if p)
@@ -182,6 +185,10 @@ def run(job_id, company_name: str) -> dict:
         found = claude_client.check_contradictions(company_name, store, [(c["id"], c["sentence"]) for c in chunk])
         by_id = {c["id"]: c for c in chunk}
         contradictions += [{**by_id[f["id"]], **f} for f in found if f["id"] in by_id]
+    # 3b. role claims against the entity/role register (Python)
+    roles = rosters.role_conflicts([(c["id"], c["sentence"]) for c in claims],
+                                   (job.get("rosters") or {}).get("register"))
+    by_claim = {c["id"]: c for c in claims}
     # 4. forbidden phrases
     phrases = [{"section_key": k, "path": list(p), "unit": t, "issue": FORBIDDEN.search(t).group(0)}
                for k, p, t in _units(sections) if FORBIDDEN.search(t)]
@@ -191,6 +198,10 @@ def run(job_id, company_name: str) -> dict:
     for c in contradictions:
         e = edits.setdefault((c["section_key"], tuple(c["path"])), {"unit": c["unit"], "fixes": []})
         e["fixes"].append(f"Correct: \"{c['sentence'][:200]}\" -> {c['correction']}")
+    for r in roles:
+        c = by_claim[r["id"]]
+        e = edits.setdefault((c["section_key"], tuple(c["path"])), {"unit": c["unit"], "fixes": []})
+        e["fixes"].append(r["fix"])
     for p in phrases:
         e = edits.setdefault((p["section_key"], tuple(p["path"])), {"unit": p["unit"], "fixes": []})
         e["fixes"].append(f"Remove the wording \"{p['issue']}\": give the best-supported figure from the fact "
@@ -224,7 +235,9 @@ def run(job_id, company_name: str) -> dict:
     log_doc = {"required_facts": len(req), "missing_facts": missing, "contradictions": [
         {k: c[k] for k in ("section_key", "sentence", "issue", "correction")} for c in contradictions],
         "forbidden_phrases": [{k: p[k] for k in ("section_key", "issue")} for p in phrases],
+        "role_conflicts": [{"section_key": by_claim[r["id"]]["section_key"], "sentence": by_claim[r["id"]]["sentence"],
+                            "person": r["person"], "word": r["word"]} for r in roles],
         "units_rewritten": patched, "skipped_for_budget": skipped, "absence": result["absence"]}
     storage.put_bytes(log_key(job_id), json.dumps(log_doc, indent=1).encode("utf-8"), content_type="application/json")
     return {**result, "required": len(req), "missing": len(missing), "contradictions": len(contradictions),
-            "phrases": len(phrases), "rewritten": patched, "skipped_for_budget": skipped}
+            "phrases": len(phrases), "roles": len(roles), "rewritten": patched, "skipped_for_budget": skipped}

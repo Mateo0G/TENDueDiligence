@@ -72,6 +72,147 @@ def build(job_id) -> dict:
             "ip_events": sorted(ip_events.values(), key=lambda e: (e.get("number", ""), e.get("date", "")))}
 
 
+# ------------------------------------------------- entity and role register --
+
+GOVERNANCE = re.compile(r"\b(board (?:members?|seats?|observers?)|directors?|observers?|"
+                        r"chair(?:man|woman|person)?s?|board of directors)\b", re.I)
+_ENDED = re.compile(r"\b(former(?:ly)?|until|resigned|left|stepped down|ended|terminated|through)\b", re.I)
+_ORG_WORD = re.compile(r"\b(inc|llc|l\.?p|fund|capital|partners|ventures|holdings|corp|corporation|ltd|trust|"
+                       r"university|bank|foundation|group|company|associates|management)\b\.?", re.I)
+
+
+def parse_signatory(text: str, parties: list[str]) -> tuple[str, str, str]:
+    """("Jane Doe, Managing Partner, Acme Fund III, L.P.") -> (name, title,
+    entity). The entity is a party of the document named in the line, else
+    the first comma part that looks like an organization."""
+    parts = [p.strip(" .;") for p in re.split(r",|\s+--?\s+|\s+for\s+|\s+on behalf of\s+|\(|\)", text or "")
+             if p and p.strip(" .;")]
+    if not parts:
+        return "", "", ""
+    name = parts[0]
+    low = (text or "").lower()
+    entity = next((p for p in sorted(parties or [], key=len, reverse=True)
+                   if len(p) > 3 and norm_name(p) and norm_name(p) in norm_name(low) and norm_name(p) != norm_name(name)), "")
+    if not entity:
+        entity = next((p for p in parts[1:] if _ORG_WORD.search(p)), "")
+    title = next((p for p in parts[1:] if p != entity and not _ORG_WORD.search(p)), "")
+    return name, title, entity
+
+
+def build_register(job_id) -> dict:
+    """People with dated role histories and the entities they sign for;
+    organizations with governance rights and signatories."""
+    from app import doc_registry
+
+    files, _ = evidence.unique_files(job_id)
+    people: dict[str, dict] = {}
+    orgs: dict[str, dict] = {}
+    job = repo.get_job(job_id) or {}
+    kf = job.get("key_facts") or {}
+    own = set().union(*[_org_tokens(n) for n in (job.get("company_name"), kf.get("legal_name"), kf.get("short_name"))
+                        if n]) if job else set()
+
+    def person(name: str) -> dict:
+        return people.setdefault(norm_name(name), {"name": name, "roles": [], "signs_for": []})
+
+    def org(name: str) -> dict:
+        return orgs.setdefault(norm_name(_SUFFIX.sub("", name)), {"name": name, "governance_rights": [],
+                                                                  "signatories": []})
+
+    for f in files:
+        d = f.get("digest") or {}
+        if d.get("superseded_by") or d.get("fallback"):
+            continue
+        src = f.get("source_path") or f["original_filename"]
+        date = doc_registry.parse_date(d.get("document_date"))
+        for p in d.get("people") or []:
+            key = norm_name(p.get("name", ""))
+            role = (p.get("role") or "").strip()
+            if len(key) < 4 or " " not in key or not role:
+                continue
+            e = person(p["name"])
+            if not any(r["role"] == role for r in e["roles"]):
+                e["roles"].append({"role": role, "date": date, "source": src, "ended": bool(_ENDED.search(role))})
+        for sig in d.get("signatories") or []:
+            name, title, entity = parse_signatory(sig, d.get("parties") or [])
+            if not entity or len(norm_name(name)) < 4 or " " not in norm_name(name) or _ORG_WORD.search(name):
+                continue
+            e = person(name)
+            if not any(x["entity"] == entity and x["source"] == src for x in e["signs_for"]):
+                e["signs_for"].append({"entity": entity, "title": title, "source": src, "date": date,
+                                       "own": bool(own and _org_tokens(entity) & own)})
+            o = org(entity)
+            if name not in o["signatories"]:
+                o["signatories"].append(name)
+        for x in d.get("ledger_facts") or []:
+            attr = (x.get("attribute") or "").lower()
+            subj = x.get("subject") or ""
+            if subj and re.search(r"board|observer|director|designat|governance|voting", attr) and _ORG_WORD.search(subj):
+                o = org(subj)
+                right = f"{x.get('attribute')}: {x.get('value')}"
+                if not any(r["right"] == right for r in o["governance_rights"]):
+                    o["governance_rights"].append({"right": right, "source": src, "date": date})
+    for e in people.values():
+        e["roles"].sort(key=lambda r: r["date"] or "", reverse=True)
+        e["governance"] = any(GOVERNANCE.search(r["role"]) for r in e["roles"])
+    return {"people": sorted(people.values(), key=lambda p: p["name"]),
+            "orgs": sorted(orgs.values(), key=lambda o: o["name"])}
+
+
+def render_register(reg: dict | None, max_people: int = 120) -> str:
+    if not reg or not (reg.get("people") or reg.get("orgs")):
+        return ""
+    lines = ["### Entity and role register",
+             "Roles as the documents state them, latest first. Signing a document for an entity is NOT a board, "
+             "observer or officer role of the company; an entity's governance right (e.g. to designate a "
+             "director) is not a seat held by the person who signs for it."]
+    for p in reg.get("people", [])[:max_people]:
+        roles = "; ".join(f"{r['role']}" + (f" ({r['date']}, {r['source']})" if r["date"] else f" ({r['source']})")
+                          for r in p["roles"][:4])
+        signs = "; ".join(f"{s['entity']}" + (f" as {s['title']}" if s["title"] else "") for s in p["signs_for"][:3])
+        if not roles and not signs:
+            continue
+        lines.append(f"- {p['name']}: {roles or 'no role stated'}" + (f" | signs for: {signs}" if signs else ""))
+    for o in reg.get("orgs", []):
+        if o["governance_rights"]:
+            lines.append(f"- {o['name']} (entity): " + "; ".join(f"{r['right']} ({r['source']})" for r in o["governance_rights"][:3])
+                         + (f" | its signatories: {', '.join(o['signatories'][:4])}" if o["signatories"] else ""))
+    return "\n".join(lines)
+
+
+def role_conflicts(sentences: list[tuple[str, str]], reg: dict | None) -> list[dict]:
+    """Sentences that put a board/observer/director word next to a person
+    whom the documents show only signing for an entity, never in a
+    governance role. sentences: (id, text). Deterministic; each hit becomes
+    a conditional fix for the rewrite call."""
+    if not reg:
+        return []
+    # Only people who sign for OUTSIDE entities (investors, counterparties):
+    # the company's own officers may hold board seats the cards don't state.
+    signers = [p for p in reg.get("people", []) if not p.get("governance")
+               and any(not s.get("own") for s in p["signs_for"])
+               and not any(s.get("own") for s in p["signs_for"])]
+    out = []
+    for sid, text in sentences:
+        for p in signers:
+            last = p["name"].split()[-1]
+            for m in re.finditer(rf"\b{re.escape(last)}\b", text):
+                window = text[max(0, m.start() - 120): m.end() + 120]
+                g = GOVERNANCE.search(window)
+                if g:
+                    s = next(x for x in p["signs_for"] if not x.get("own"))
+                    out.append({"id": sid, "person": p["name"], "word": g.group(0),
+                                "fix": f"If this sentence gives {p['name']} a {g.group(0)} role, correct it: the "
+                                       f"documents show {p['name']} signing for {s['entity']} ({s['source']}) and "
+                                       f"give no board, observer or director role; name the person the documents "
+                                       f"do give that role, or drop the name."})
+                    break
+            else:
+                continue
+            break
+    return out
+
+
 def competitor_names(context_text: str, research_memo: str) -> list[str]:
     names = []
     for ind in industry_config.detect(context_text):
@@ -138,5 +279,6 @@ def compute_and_store(job_id) -> dict:
     research = (job.get("research") or {}).get("memo", "")
     r["employer_overlaps"] = employer_overlaps(r["people"], competitor_names(
         evidence.research_context(job_id), research))
+    r["register"] = build_register(job_id)
     repo.set_job_rosters(job_id, r)
     return {k: len(v) for k, v in r.items()}
