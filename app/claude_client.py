@@ -929,10 +929,14 @@ def verify_absence_claims(company_name: str, items: list[tuple[str, str, list[st
         model=READ_MODEL,
         **model_config.no_thinking(READ_MODEL),
         max_tokens=12000,
-        system=("You check a due diligence report's claims that a document is missing, unsigned, unconfirmed or "
-                "not provided, against the fact cards of documents that ARE in the data room. A claim is "
-                "overturned only if a listed document clearly is the thing claimed missing (or shows it signed / "
-                "confirmed). Be strict: a merely related document does not overturn a claim. Respond with JSON only."),
+        system=("You check a due diligence report's claims that a document is missing, unsigned, undated, not "
+                "countersigned, unfiled, unrecorded, undocumented, unconfirmed or only a form, against documents "
+                "that ARE in the data room (fact card, signature status, family/version, and the matching page "
+                "text). A claim is overturned only if a listed document clearly is the thing claimed missing, or "
+                "shows it signed, dated, countersigned, filed, recorded or confirmed -- or a later response, "
+                "counsel letter or official record settles it. If the claim cites a superseded draft while the "
+                "current version is executed, it is overturned. Be strict: a merely related document does not "
+                "overturn a claim. Respond with JSON only."),
         output_config=_output_config(_AbsenceVerdicts, None, READ_MODEL),
         messages=[{"role": "user", "content": (
             f"Company: {company_name}. For each claim return: id; overturned (true/false); document (the data-room "
