@@ -562,9 +562,11 @@ def delete_stage_tasks(job_id, min_stage: int) -> int:
     downstream of the draft (QA scores, gap analysis, approval) goes too --
     it described the old draft."""
     with pool.connection() as conn:
-        cur = conn.execute("DELETE FROM tasks WHERE job_id=%s AND stage>=%s", (job_id, min_stage))
+        # Rows that reference tasks(id) go first, or the task delete
+        # violates their foreign keys.
         conn.execute("DELETE FROM report_sections WHERE job_id=%s", (job_id,))
         conn.execute("DELETE FROM qa_scores WHERE job_id=%s", (job_id,))
+        cur = conn.execute("DELETE FROM tasks WHERE job_id=%s AND stage>=%s", (job_id, min_stage))
         conn.execute(
             "UPDATE jobs SET status='pending', draft_approved_at=NULL, key_facts=NULL, research=NULL, "
             "gap_analysis=NULL, mitigation_strategy=NULL, updated_at=now() WHERE id=%s",
