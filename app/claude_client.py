@@ -139,8 +139,8 @@ substitute a familiar-sounding description the document does not use).
 - performance_metrics: analytical/clinical figures (recovery %, CV by level, LoD, correlation, sensitivity) with matrix (whole blood, plasma...) and n.
 - ip_events: every patent/application number with each event (filed, assignment executed, assignment recorded, published), date and reel/frame.
 - instrument_state: for agreements and instruments, executed / partially_signed / unsigned / draft / form, from the signature pages and markings.
-- ledger_facts: the material values as structured items -- subject ("the company" for the company itself), attribute (short lowercase noun phrase), value as written, as_of date (the date the value is current as of, e.g. a balance-sheet date, not the print date), and a verbatim quote of at most 25 words with its page. Use the same attribute wording for the same kind of value in every document. Importance 5: up to 15 items; 4: up to 8; 3: up to 3; 2 or below: at most 1.
-- open_items: each question, request, deficiency or follow-up the document raises (a regulator's question, counsel's open item, a diligence request), reports progress on, or answers (a response letter, a filing, a certificate, a signed document that closes an earlier gap), with who raised it.
+- ledger_facts: the material values, one string each: "subject | attribute | value | as of" -- subject "the company" for the company itself; attribute a short lowercase noun phrase, worded the same way for the same kind of value in every document; value as written with its page; as of = the date the value is current as of (e.g. a balance-sheet date, not the print date), "" if none. Importance 5: up to 15 items; 4: up to 8; 3: up to 3; 2 or below: at most 1.
+- open_items: one string each, "status | item (raised by)": each question, request, deficiency or follow-up the document raises ("raised"), reports progress on ("in_progress"), or answers ("resolved" -- a response letter, a filing, a certificate, a signed document that closes an earlier gap).
 
 Importance (1-5) and depth:
 5 = core: financing documents (term sheets, notes, SAFEs, warrants, \

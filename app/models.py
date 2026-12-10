@@ -200,24 +200,6 @@ class CardIPEvent(BaseModel):
     reel_frame: str = Field(description='USPTO reel/frame if given, else ""')
 
 
-class CardLedgerFact(BaseModel):
-    subject: str = Field(description='Who or what the value is about: "the company" for the company itself, '
-                                     'otherwise the person, instrument, product, account or program by name')
-    attribute: str = Field(description='What is measured, as a short lowercase noun phrase, e.g. "cash balance", '
-                                       '"fully diluted shares", "pre-money valuation", "role", "filing status"')
-    value: str = Field(description="The value exactly as written, with units/currency")
-    as_of: str = Field(description='Date the value is current as of, as written; "" if the document gives none')
-    quote: str = Field(description="Verbatim supporting text, at most 25 words, ending with the page reference")
-
-
-class CardOpenItem(BaseModel):
-    item: str = Field(description="The question, request, deficiency or follow-up, stated precisely")
-    status: Literal["raised", "in_progress", "resolved"] = Field(
-        description='"raised": this document asks or flags it; "in_progress": says it is being worked on; '
-                    '"resolved": this document answers, provides or closes it')
-    raised_by: str = Field(description='Who raised it (regulator, counsel, investor, reviewer, company); "" if unclear')
-
-
 class FactCard(BaseModel):
     """One document's (or one chunk's) fact card from the reading model.
     doc_id and file_name are filled in by the app, not the model. Every list
@@ -249,17 +231,15 @@ class FactCard(BaseModel):
     importance: int = Field(description="1-5: how central this document is to an investor's diligence")
     issues: list[str] = Field(description="Unsigned, blank fields, inconsistencies, expired dates, unusual terms, "
                                           "conflicts of interest")
-    instrument_state: Literal["executed", "partially_signed", "unsigned", "draft", "form", "not_applicable",
-                              "unclear"] = Field(
-        description='Agreements/instruments: "executed" (all parties signed), "partially_signed", "unsigned" '
-                    '(final text, no signatures), "draft" (marked draft or redlined), "form" (a template with '
-                    'blanks); other documents: "not_applicable"')
-    ledger_facts: list[CardLedgerFact] = Field(
-        description="The material values an investor report would state (amounts, counts, prices, dates, "
-                    "statuses, roles), one per item, each with its as-of date")
-    open_items: list[CardOpenItem] = Field(
-        description="Questions, requests, deficiencies and follow-ups this document raises, reports progress "
-                    "on, or resolves (regulator questions, counsel open items, diligence requests, responses)")
+    instrument_state: str = Field(
+        description='Agreements/instruments: "executed", "partially_signed", "unsigned", "draft" or "form"; '
+                    'other documents: "not_applicable"')
+    ledger_facts: list[str] = Field(
+        description='Material values as "subject | attribute | value | as of", e.g. "the company | cash balance | '
+                    '$84,300 (p. 1) | June 30, 2030"; subject is "the company" for the company itself')
+    open_items: list[str] = Field(
+        description='Questions, requests, deficiencies, follow-ups as "status | item (raised by)", status one of '
+                    'raised / in_progress / resolved')
 
 
 class FactCardOutput(BaseModel):

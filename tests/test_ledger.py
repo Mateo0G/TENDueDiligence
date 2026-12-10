@@ -86,3 +86,22 @@ def test_render_lists_multi_source_and_issues_only():
     assert "cash balance: $200,000" in text and "Other values: $250,000" in text
     assert "employees" not in text  # single source: already in the evidence pack
     assert "[resolved] Clarify intended use" in text and "by b.pdf" in text
+
+
+def test_card_string_fields_parse():
+    from app import reading
+    assert reading.parse_ledger_fact("the company | Cash Balance | $200,000 (p. 1) | June 30, 2030") == {
+        "subject": "the company", "attribute": "cash balance", "value": "$200,000 (p. 1)",
+        "as_of": "June 30, 2030", "quote": ""}
+    assert reading.parse_ledger_fact("no pipes here") is None
+    it = reading.parse_open_item("resolved | Signed assignment provided (counsel)")
+    assert it["status"] == "resolved" and it["raised_by"] == "counsel"
+    assert reading.parse_open_item("raised | Reconciliation outstanding (p. 1)")["raised_by"] == ""
+
+
+def test_reading_fails_loudly_when_no_card_at_all():
+    import pytest
+    from app import reading
+    todo = [{"file_id": str(i), "chunks": ["x"]} for i in range(3)]
+    with pytest.raises(RuntimeError, match="no fact card"):
+        reading._finalize("job", todo, {}, [ValueError("400 grammar too large")], True, reading._new_stats())

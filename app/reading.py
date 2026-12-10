@@ -172,7 +172,9 @@ def _merge(cards: list) -> dict:
         for k in ("parties", "signatories", "key_terms", "key_numbers", "dates_and_deadlines", "ip_items",
                   "page_refs", "report_tags", "issues"):
             merged[k] = list(dict.fromkeys(merged[k] + d[k]))
-        for k in ("people", "agreements", "performance_metrics", "ip_events", "ledger_facts", "open_items"):
+        for k in ("ledger_facts", "open_items"):
+            merged[k] = list(dict.fromkeys(merged.get(k, []) + d.get(k, [])))
+        for k in ("people", "agreements", "performance_metrics", "ip_events"):
             have = {json.dumps(x, sort_keys=True) for x in merged[k]}
             merged[k] += [x for x in d[k] if json.dumps(x, sort_keys=True) not in have]
         for k in ("doc_type", "title", "date"):
@@ -196,6 +198,34 @@ def _stronger_state(a: str | None, b: str | None) -> str:
     ra = _STATE_RANK.index(a) if a in _STATE_RANK else -1
     rb = _STATE_RANK.index(b) if b in _STATE_RANK else -1
     return (a if ra >= rb else b) or "unclear"
+
+
+def parse_ledger_fact(x) -> dict | None:
+    """ "subject | attribute | value | as of" -> dict (cards store the
+    compact string form to keep the output schema small)."""
+    if isinstance(x, dict):
+        return x
+    parts = [p.strip() for p in str(x).split("|")]
+    if len(parts) < 3 or not parts[1] or not parts[2]:
+        return None
+    return {"subject": parts[0], "attribute": parts[1].lower(), "value": parts[2],
+            "as_of": parts[3] if len(parts) > 3 else "", "quote": ""}
+
+
+_ITEM_STATUS = {"raised": "raised", "open": "raised", "in_progress": "in_progress", "in progress": "in_progress",
+                "resolved": "resolved", "closed": "resolved"}
+
+
+def parse_open_item(x) -> dict | None:
+    """ "status | item (raised by)" -> dict."""
+    if isinstance(x, dict):
+        return x
+    status, _, item = str(x).partition("|")
+    if not item.strip():
+        return {"item": status.strip(), "status": "raised", "raised_by": ""} if status.strip() else None
+    m = re.search(r"\((?:raised by |requested by |by )?([^()]{2,60})\)\s*$", item.strip())
+    return {"item": item.strip(), "status": _ITEM_STATUS.get(status.strip().lower(), "raised"),
+            "raised_by": m.group(1).strip() if m and not re.search(r"\bp\.\s*\d", m.group(1)) else ""}
 
 
 _EXEC_TO_STATUS = {"true": "executed", "false": "unsigned_or_draft", "unclear": "unclear",
@@ -232,8 +262,8 @@ def card_to_digest(card: dict, f: dict, meta: dict) -> dict:
         "page_refs": card["page_refs"],
         "issues": card["issues"],
         "instrument_state": card.get("instrument_state") or "unclear",
-        "ledger_facts": card.get("ledger_facts") or [],
-        "open_items": card.get("open_items") or [],
+        "ledger_facts": [y for y in (parse_ledger_fact(x) for x in card.get("ledger_facts") or []) if y],
+        "open_items": [y for y in (parse_open_item(x) for x in card.get("open_items") or []) if y],
         "fact_card": card,
         **meta,
     }
@@ -403,6 +433,12 @@ def _cards_sync(company_name: str, todo: list[dict], groups: list, cards: dict, 
 
 
 def _finalize(job_id, todo: list[dict], cards: dict, errors: list, final_attempt: bool, stats: dict) -> dict:
+    # Not one card for several files: the request itself is broken (an
+    # invalid schema or prompt), not the documents. Fail the task loudly
+    # rather than mark every file unreadable and draft from nothing.
+    if final_attempt and len(todo) >= 3 and not any(cards.values()):
+        raise RuntimeError("the reading model returned no fact card for any of "
+                           f"{len(todo)} files" + (f": {errors[0]}" if errors else ""))
     for t, d in enumerate(todo):
         got = cards.get(t, {})
         f = repo.get_dataroom_file(d["file_id"])
