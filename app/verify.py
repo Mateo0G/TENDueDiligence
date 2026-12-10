@@ -21,7 +21,7 @@ import json
 import logging
 import re
 
-from app import absence, evidence, repo, rosters, storage, usage
+from app import absence, evidence, repo, required_metrics, rosters, storage, usage
 
 log = logging.getLogger("verify")
 
@@ -110,6 +110,10 @@ def required_facts(job: dict) -> list[dict]:
             req.append({"report": "contracts", "token": cp, "fact":
                         f"{a.get('type')} with {a.get('counterparty')} ({a.get('date')}"
                         + (f", fee {a['fee']}" if a.get("fee") else "") + f", executed: {a.get('executed')})"})
+    # Required metrics with a ledger-backed figure (config/required_metrics.yaml).
+    led = sf.get("ledger")
+    for rep in list(required_metrics.load()) + ["executive_summary"]:
+        req += required_metrics.check_items(rep, led)
     return req
 
 

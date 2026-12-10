@@ -1,0 +1,73 @@
+# Required metrics per report (2.6). Generic: no company's names or figures.
+#
+# Each report must state every metric, with the exact figure, its date and
+# its source document, or say "not in data room". `ledger` is a regex over
+# fact-ledger attributes (lowercase); when a ledger fact matches, its value
+# is pre-filled in the prompt and the verification pass checks that the
+# figure appears in the report. `headline: true` metrics also go to the
+# executive summary.
+
+financial:
+  - {id: cash, label: "Latest cash balance and its date (sum of all accounts at the latest statements)", ledger: "cash|bank balance|funds available", headline: true}
+  - {id: balance_sheet, label: "Latest balance-sheet totals (assets, liabilities, equity) and their date", ledger: "total assets|total liabilities|stockholders.? equity|net assets"}
+  - {id: revenue_history, label: "Historical revenue and net loss by year", ledger: "revenue|net (loss|income)"}
+  - {id: capital_raised, label: "Total capital raised to date (equity, notes, grants) and how it was spent", ledger: "capital raised|total raised|funding to date|grants? (received|awarded)", headline: true}
+  - {id: round_terms, label: "Current round terms and status: amount, instrument, cap, discount, interest, funded vs soft-circled (not written) vs open, contingent commitments and their triggers", ledger: "round|raise|cap\\b|valuation cap|discount|interest rate|commitment|soft.circled|funded", headline: true}
+  - {id: runway, label: "Runway: cash low point and month, and the cash-out month under each forecast case", ledger: "runway|cash.out|burn|low point", headline: true}
+  - {id: capital_to_profitability, label: "Stated total capital to profitability and its components", ledger: "capital (need|required|to profitab)|additional capital"}
+  - {id: cap_price, label: "Conversion (cap) price per share", ledger: "conversion price|cap price"}
+  - {id: next_round_price, label: "Next priced round: pre-money, implied price per share with its share base, step-up (from the computed facts)", ledger: "pre.money|price per share", headline: true}
+  - {id: scenarios, label: "Base and downside scenarios: revenue, EBITDA and capital need in each", ledger: "scenario"}
+
+commercial:
+  - {id: universe, label: "Customer universe (sites/units and end users) with the source and date", ledger: "market size|customers|sites|patients|users|tam|sam|som", headline: true}
+  - {id: concentration, label: "Concentration: top customers/operators/sites and their share", ledger: "concentration|top \\d|largest customer|market share"}
+  - {id: signed_docs, label: "Signed customer documents by type (LOIs, pilots, POs, contracts) with dates", ledger: "loi|letter of intent|pilot|purchase order|customer agreement", headline: true}
+  - {id: channel, label: "Channel / go-to-market plan", ledger: "channel|distribution|go.to.market|sales (model|plan)"}
+  - {id: unit_economics, label: "Price, units per customer and net revenue per customer", ledger: "price|units per|revenue per|asp|gross margin"}
+  - {id: billing, label: "Billing or reimbursement route, with code and rate", ledger: "cpt|reimbursement|billing|payment rate|coverage"}
+  - {id: milestones, label: "Forecast commercial milestones and downside cases", ledger: "milestone|launch|first (sale|revenue)"}
+
+hr:
+  - {id: headcount, label: "Headcount (full-time, part-time, contractors)", ledger: "headcount|employees|full.time", headline: true}
+  - {id: leadership, label: "Leadership and key hires, each with the supporting document (offer letter, agreement)", ledger: "salary|title|offer|hire"}
+  - {id: board, label: "Board members, observers and conditional seats (with who holds each right)", ledger: "board|observer|director|designat", headline: true}
+  - {id: insiders, label: "Insider investors (team, board, advisors who invested) and amounts", ledger: "invest|noteholder|purchase"}
+  - {id: departures, label: "Departures and their terms (separation, equity treatment)", ledger: "separation|departure|resign|terminat"}
+  - {id: hr_open, label: "Open HR items (missing agreements, background checks)", ledger: "background check|invention assignment|ciiaa|non.compete"}
+
+ip:
+  - {id: filings, label: "Every filing: number, type (provisional, non-provisional, PCT), filing date", ledger: "application|patent|filing|pct|provisional", headline: true}
+  - {id: priority, label: "The priority filing and its date", ledger: "priority"}
+  - {id: families, label: "Families and how filings relate", ledger: "family|continuation|claims priority"}
+  - {id: deadlines, label: "Conversion and national-phase deadlines", ledger: "deadline|national phase|conversion|30.month"}
+  - {id: assignments, label: "Assignment chain with recordation dates (reel/frame)", ledger: "assign|recordation|reel"}
+  - {id: fto, label: "Freedom-to-operate status", ledger: "freedom to operate|fto"}
+  - {id: trademarks, label: "Trademarks", ledger: "trademark"}
+
+corp_legal:
+  - {id: charter, label: "Current charter (version, filing date, certified copy) and authorized shares by class", ledger: "charter|certificate of incorporation|authorized shares|restated"}
+  - {id: cap_table, label: "Cap table: outstanding and fully diluted by class, plan pool, top holders", ledger: "outstanding|fully diluted|pool|holder", headline: true}
+  - {id: financings, label: "Financings and filings (instruments, dates, amounts, Form D)", ledger: "note|safe|preferred|form d|financing"}
+  - {id: counsel, label: "Counsel confirmations and opinions", ledger: "counsel|opinion|good standing"}
+  - {id: closing_items, label: "Open closing items", ledger: "closing|condition|outstanding item"}
+
+contracts:
+  - {id: agreements, label: "Material agreements by category (license, supply, services, clinical, grants) with status (executed / unsigned / expired)", ledger: "agreement|contract|license|purchase order|grant", headline: true}
+
+scitech:
+  - {id: performance, label: "Key performance results with n and matrix (accuracy, precision, correlation)", ledger: "recovery|cv|lod|correlation|sensitivity|specificity|accuracy|precision", headline: true}
+  - {id: data_maturity, label: "Data maturity: what has been tested on which build, and what remains", ledger: "verification|validation|study|prototype|design freeze"}
+
+regulatory:
+  - {id: pathway, label: "Regulatory pathway as currently planned (not superseded plans)", ledger: "pathway|510\\(k\\)|de novo|pma|clia|waiver|classification", headline: true}
+  - {id: presub, label: "Pre-submission meetings and their outcomes", ledger: "pre.sub|q.sub|meeting|feedback"}
+  - {id: timeline, label: "Timeline to submission and clearance", ledger: "submission|clearance|approval|timeline", headline: true}
+
+competition:
+  - {id: competitors, label: "Direct and indirect competitors, including the status quo", ledger: "competitor|competing"}
+
+exit_report:
+  - {id: comparables, label: "Comparable exits with dates and values", ledger: "acquisition|acquired|exit|valuation multiple"}
+  - {id: acquirers, label: "Likely acquirers and their fit", ledger: "acquirer|strategic"}
+  - {id: returns, label: "Return scenarios for this round's investors", ledger: "moic|return|multiple"}
