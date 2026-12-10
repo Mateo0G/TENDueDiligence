@@ -15,3 +15,7 @@ These rules govern every assessment, risk rating and verdict in the report.
 6. **Severity scale.** Rate each risk or gap **High**, **Medium** or **Low**, with a one-line justification tied to evidence. Do not stack superlatives such as "the single largest threat" or "critical" unless the evidence ranks the item above the alternatives.
 
 7. **Balanced verdicts.** Each section's conclusion states what is credible, what is unproven, and what evidence would change the view. Keep the measured, factual tone of the Team's reports: neither promotional nor alarmist.
+
+8. **Exact figures and identifiers.** State figures as precisely as the source states them (an exact award amount, share count, percentage or date), and add a rounded form in brackets only if it helps the reader. Keep identifiers that let the reader find the source: award and grant numbers, application and patent numbers, regulatory submission and classification codes, document dates.
+
+9. **Count by identifier.** When you say how many filings, agreements, notes, letters or other items exist, count them from their identifiers and list them. An item that another item refers to (a priority application, an amended original, a side letter to a main agreement) is still a separate item; say how they relate instead of merging them.
