@@ -46,7 +46,14 @@ def wait(api: Api, job: str, stage: int, what: str, timeout_min: int = 120) -> N
     t0 = time.time()
     last = None
     while True:
-        tasks = api.req("GET", f"/jobs/{job}/tasks").json()
+        try:
+            r = api.c.get(f"/jobs/{job}/tasks")
+            r.raise_for_status()
+            tasks = r.json()
+        except (httpx.HTTPError, ValueError) as exc:  # transient proxy/network errors: keep polling
+            log(f"{what}: poll failed ({str(exc)[:80]}); retrying")
+            time.sleep(POLL)
+            continue
         rows = [t for t in tasks if t["stage"] == stage]
         done = sum(t["status"] == "completed" for t in rows)
         failed = [t["task_key"] for t in rows if t["status"] == "failed"]
@@ -91,14 +98,23 @@ def main(argv=None):
         elif a.restart:
             api.req("POST", f"/jobs/{job}/stage2/restart")
             log("Stage 2 restarted")
+        elif not [t for t in api.req("GET", f"/jobs/{job}/tasks").json() if t["stage"] == 2]:
+            # resume a fresh job whose reading is still running
+            wait(api, job, 1, "reading", timeout_min=180)
+            api.req("POST", f"/jobs/{job}/stage2")
     else:
         if not a.zip:
             raise SystemExit("--zip is required for a fresh job")
         job = api.req("POST", "/jobs", json={"company_name": a.company}).json()["id"]
         log(f"job {job}; uploading {pathlib.Path(a.zip).stat().st_size / 1e6:.0f} MB")
         with open(a.zip, "rb") as f:
-            api.req("POST", f"/jobs/{job}/dataroom",
-                    files=[("files", (pathlib.Path(a.zip).name, f, "application/zip"))])
+            r = api.c.post(f"/jobs/{job}/dataroom", files=[("files", (pathlib.Path(a.zip).name, f, "application/zip"))])
+        if r.status_code in (502, 503, 504):
+            # The proxy gave up waiting; the server keeps unpacking the zip
+            # and queues the reading tasks. Carry on polling.
+            log(f"upload response HTTP {r.status_code} (proxy timeout); polling the job")
+        elif r.status_code >= 400:
+            raise SystemExit(f"upload -> HTTP {r.status_code}: {r.text[:800]}")
         wait(api, job, 1, "reading", timeout_min=180)
         api.req("POST", f"/jobs/{job}/stage2")
 
