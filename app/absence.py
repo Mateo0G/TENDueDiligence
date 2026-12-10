@@ -30,10 +30,10 @@ ABSENCE = re.compile(
     re.I,
 )
 MAX_CLAIMS = 200
-CLAIMS_PER_CALL = 25   # up to 6 candidates each; keeps a prompt under Haiku 5.5's 100k-token price tier
+CLAIMS_PER_CALL = 15   # x up to 4 candidates: ~25k tokens a call, far below Haiku 5.5's 100k price tier
 CANDIDATES_PER_CLAIM = 3   # per search (card metadata, full text)
-MAX_CANDIDATES = 6
-SNIPPET = 900
+MAX_CANDIDATES = 4
+SNIPPET = 500
 # Documents that answer or confirm things: responses, counsel, official records.
 _ANSWERING = re.compile(r"response|counsel|attorney|legal opinion|certif|filing receipt|recordation|"
                         r"secretary of state|uspto|board (consent|resolution)|written consent|minutes", re.I)
@@ -190,6 +190,18 @@ def _patch(blocks: list[dict], path: list, new_text: str) -> None:
             blocks[bi]["rows"][path[2]] = cells
 
 
+def _safe_rewrite(company_name: str, units: list) -> dict:
+    from app import claude_client
+    out = {}
+    for i in range(0, len(units), 15):
+        try:
+            out.update(claude_client.rewrite_absence_units(company_name, units[i:i + 15]))
+        except Exception as exc:
+            import logging
+            logging.getLogger("absence").warning("absence rewrite batch failed: %s", exc)
+    return out
+
+
 def run(job_id, company_name: str) -> dict:
     from app import claude_client
 
@@ -198,9 +210,13 @@ def run(job_id, company_name: str) -> dict:
     cands, searches = candidates(job_id, claims) if claims else ({}, [])
     checked = [c for c in claims if c["id"] in cands]
     verdicts = {}
+    batch_errors = []
     for i in range(0, len(checked), CLAIMS_PER_CALL):
-        verdicts.update(claude_client.verify_absence_claims(company_name, [
-            (c["id"], c["claim"], cands[c["id"]]) for c in checked[i:i + CLAIMS_PER_CALL]]))
+        try:
+            verdicts.update(claude_client.verify_absence_claims(company_name, [
+                (c["id"], c["claim"], cands[c["id"]]) for c in checked[i:i + CLAIMS_PER_CALL]]))
+        except Exception as exc:  # one bad batch must not lose the others
+            batch_errors.append(f"{type(exc).__name__}: {str(exc)[:300]}")
     overturned = [c for c in checked if verdicts.get(c["id"], {}).get("overturned")]
 
     # Rewrite each affected unit once, with all of its overturned claims.
@@ -209,7 +225,7 @@ def run(job_id, company_name: str) -> dict:
         u = by_unit.setdefault((c["section_key"], tuple(c["path"])), {"unit": c["unit"], "corrections": []})
         u["corrections"].append(f"{c['claim']} -> {verdicts[c['id']]['correction']} "
                                 f"(document: {verdicts[c['id']]['document']})")
-    rewrites = claude_client.rewrite_absence_units(company_name, [
+    rewrites = _safe_rewrite(company_name, [
         (f"u{n}", u["unit"], u["corrections"], " | " in u["unit"] and k[1][1] == "rows")
         for n, (k, u) in enumerate(by_unit.items())]) if by_unit else {}
     patched = 0
@@ -229,6 +245,7 @@ def run(job_id, company_name: str) -> dict:
         {**c, "verdict": verdicts[c["id"]]} for c in overturned], "units_rewritten": patched,
         "stood": [{"claim": c["claim"], "section_key": c["section_key"]} for c in checked if c not in overturned],
         "no_candidates": [{"claim": c["claim"], "section_key": c["section_key"]} for c in claims if c["id"] not in cands],
+        "batch_errors": batch_errors,
         "searches": searches}
     storage.put_bytes(log_key(job_id), json.dumps(log, indent=1).encode("utf-8"), content_type="application/json")
     return {"claims_found": len(claims), "checked": len(checked), "overturned": len(overturned),

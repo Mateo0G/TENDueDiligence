@@ -46,11 +46,33 @@ def attribute_key(attr: str) -> str:
                            for w in _words(attr)))
 
 
+_PAGE_REF = re.compile(r"\s*\((?:pp?\.|page|sheet:?|tab:?)[^)]*\)", re.I)
+# Flow metrics belong to a period: FY2027 revenue does not supersede FY2026's.
+_FLOW = re.compile(r"revenue|sales|ebitda|net (loss|income)|loss|income|expense|burn|cash flow|units|"
+                   r"patients|customers|tests|margin|cost", re.I)
+
+
+def clean_value(v: str) -> str:
+    """The value without page / sheet references ("$5 (p. 3)" -> "$5")."""
+    return _PAGE_REF.sub("", v or "").strip()
+
+
+def _period(attr: str, as_of: str, value: str) -> str:
+    if not _FLOW.search(attr or ""):
+        return ""
+    m = re.search(r"(?<!\d)(?:19|20)\d\d(?!\d)", f"{as_of} {attr} {value}")
+    return m.group(0) if m else ""
+
+
+def _base(path: str) -> str:
+    return (path or "").replace("\\", "/").rsplit("/", 1)[-1]
+
+
 def _value_key(v: str) -> str:
     """Values compare by their numbers when they have any (so "$1.2M" and
     "$1,200,000" agree), else by normalized text."""
     nums = []
-    for m in re.finditer(r"(\d[\d,]*\.?\d*)\s*(k|thousand|m|million|mm|b|billion|%)?\b", (v or "").lower()):
+    for m in re.finditer(r"(\d[\d,]*\.?\d*)\s*(k|thousand|m|million|mm|b|billion|%)?\b", clean_value(v).lower()):
         try:
             n = float(m.group(1).replace(",", "").rstrip("."))
         except ValueError:
@@ -58,7 +80,7 @@ def _value_key(v: str) -> str:
         n *= {"k": 1e3, "thousand": 1e3, "m": 1e6, "million": 1e6, "mm": 1e6, "b": 1e9, "billion": 1e9}.get(
             m.group(2) or "", 1)
         nums.append(round(n, 4))
-    return "#" + ",".join(f"{n:g}" for n in nums) if nums else " ".join(_words(v))
+    return "#" + ",".join(f"{n:g}" for n in nums) if nums else " ".join(_words(clean_value(v)))
 
 
 def _own_names(names: list[str]) -> set[str]:
@@ -81,11 +103,13 @@ def collect(files: list[dict], registry: dict[str, dict], own: set[str]) -> list
         for x in d.get("ledger_facts") or []:
             if not (x.get("attribute") and x.get("value")):
                 continue
+            as_of = doc_registry.parse_date(x.get("as_of")) or reg["doc_date"]
             rows.append({
-                "subject": x.get("subject") or "", "attribute": x["attribute"], "value": x["value"],
-                "as_of": doc_registry.parse_date(x.get("as_of")) or reg["doc_date"],
-                "quote": x.get("quote") or "", "path": reg["path"], "authority": reg["authority"],
-                "tags": reg["tags"], "key": (subject_key(x.get("subject"), own), attribute_key(x["attribute"])),
+                "subject": x.get("subject") or "", "attribute": x["attribute"], "value": clean_value(x["value"]),
+                "as_of": as_of, "quote": x.get("quote") or "", "path": reg["path"], "authority": reg["authority"],
+                "tags": reg["tags"],
+                "key": (subject_key(x.get("subject"), own), attribute_key(x["attribute"]),
+                        _period(x["attribute"], x.get("as_of") or "", x["value"])),
             })
     return rows
 
@@ -183,37 +207,38 @@ def build(job_id, company_name: str, own_names: list[str]) -> dict:
     }
 
 
-def render(ledger: dict | None, max_facts: int = 160, max_issues: int = 100) -> str:
+def render(ledger: dict | None, max_facts: int = 60, max_issues: int = 40) -> str:
+    """The prefix block: facts where documents DISAGREE (resolved, and ties)
+    and the open / resolved issues. Single-source and agreeing facts are
+    already in the evidence pack."""
     if not ledger or not (ledger.get("facts") or ledger.get("issues")):
         return ""
     lines = []
-    multi = [f for f in ledger.get("facts") or [] if f["n_sources"] > 1 or f["status"] != "agreed"]
-    multi.sort(key=lambda f: ({"unresolved": 0, "resolved": 1}.get(f["status"], 2), -f["authority"]))
+    multi = [f for f in ledger.get("facts") or [] if f["status"] in ("resolved", "unresolved")]
+    multi.sort(key=lambda f: (-f["authority"], {"resolved": 0, "unresolved": 1}[f["status"]]))
     if multi:
-        lines += ["### Fact ledger: values stated by more than one document",
-                  "Resolved in code: the most authoritative source wins (official filings and certified copies, "
-                  "then counsel, audits, board actions, ledgers and bank statements, then executed agreements and "
-                  "formal reports, then management documents, then pitch material), then the latest date. Use the "
-                  "current value; mention an older one only where the change matters. For UNRESOLVED items state "
-                  "both values with their sources."]
+        lines += ["### Fact ledger: values where documents disagree",
+                  "Resolved in code: the most authoritative source wins (official filings, then counsel, audits, "
+                  "board actions, ledgers and bank statements, then executed agreements, then management documents, "
+                  "then pitch material), then the latest date. Use the current value; mention an older one only "
+                  "where the change matters. \"Sources disagree\" items: check which applies before using either."]
         for f in multi[:max_facts]:
             head = f"{f['subject']} -- {f['attribute']}: {f['value']}" + (f" (as of {f['as_of']})" if f["as_of"] else "")
-            src = f"per {f['source']}" + (f"; also {', '.join(f['confirmed_by'][:3])}" if f["confirmed_by"] else "")
-            old = "; ".join(f"{s['value']} ({s['source']}{', ' + s['as_of'] if s['as_of'] else ''})"
-                            for s in f["superseded"][:3])
-            tag = "UNRESOLVED: " if f["status"] == "unresolved" else ""
-            lines.append(f"- {tag}{head} [{src}]" + (f". Other values: {old}" if old else ""))
+            old = "; ".join(f"{s['value']} ({_base(s['source'])})" for s in f["superseded"][:2])
+            if f["status"] == "unresolved":
+                lines.append(f"- Sources disagree: {head} [{_base(f['source'])}] vs {old}")
+            else:
+                lines.append(f"- {head} [per {_base(f['source'])}]" + (f"; superseded: {old}" if old else ""))
     issues = ledger.get("issues") or []
     if issues:
-        issues = sorted(issues, key=lambda i: {"open": 0, "in_progress": 1, "resolved": 2}.get(i["status"], 3))
+        order = {"resolved": 0, "in_progress": 1, "open": 2}
+        issues = sorted(issues, key=lambda i: order.get(i["status"], 3))[:max_issues]
         lines += ["", "### Issue tracker: questions and open items raised in the documents",
                   "An item is open only if no later document answers it. For resolved items describe the current "
                   "position, not the earlier question."]
-        for i in issues[:max_issues]:
-            raised = f"raised{' by ' + i['raised_by'] if i['raised_by'] else ''} in {i['source']}" + \
-                     (f" ({i['date']})" if i["date"] else "")
-            res = (f" -- {i['status'].replace('_', ' ')} by {i['resolved_by']}"
-                   + (f" ({i['resolution_date']})" if i["resolution_date"] else "") + f": {i['resolution']}"
-                   ) if i["resolved_by"] else ""
-            lines.append(f"- [{i['status'].replace('_', ' ')}] {i['item']} ({raised}){res}")
+        for i in issues:
+            res = (f" -> {i['status'].replace('_', ' ')} by {_base(i['resolved_by'])}"
+                   + (f" ({i['resolution_date']})" if i["resolution_date"] else "")) if i["resolved_by"] else ""
+            lines.append(f"- [{i['status'].replace('_', ' ')}] {i['item'][:220]} ({_base(i['source'])}"
+                         + (f", {i['date']}" if i["date"] else "") + f"){res}")
     return "\n".join(lines)

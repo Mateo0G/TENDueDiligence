@@ -159,23 +159,31 @@ def build_register(job_id) -> dict:
             "orgs": sorted(orgs.values(), key=lambda o: o["name"])}
 
 
-def render_register(reg: dict | None, max_people: int = 120) -> str:
+def render_register(reg: dict | None, max_people: int = 60) -> str:
     if not reg or not (reg.get("people") or reg.get("orgs")):
         return ""
     lines = ["### Entity and role register",
              "Roles as the documents state them, latest first. Signing a document for an entity is NOT a board, "
              "observer or officer role of the company; an entity's governance right (e.g. to designate a "
              "director) is not a seat held by the person who signs for it."]
-    for p in reg.get("people", [])[:max_people]:
-        roles = "; ".join(f"{r['role']}" + (f" ({r['date']}, {r['source']})" if r["date"] else f" ({r['source']})")
-                          for r in p["roles"][:4])
-        signs = "; ".join(f"{s['entity']}" + (f" as {s['title']}" if s["title"] else "") for s in p["signs_for"][:3])
+    # The people where roles matter most: governance roles, outside signers,
+    # then those with dated or ended roles.
+    people = sorted(reg.get("people", []), key=lambda p: (
+        not p.get("governance"), not any(not s.get("own") for s in p["signs_for"]),
+        not any(r["ended"] for r in p["roles"]), p["name"]))
+    n = 0
+    for p in people:
+        if n >= max_people:
+            break
+        roles = "; ".join(f"{r['role'][:90]}" + (f" ({r['date']})" if r["date"] else "") for r in p["roles"][:2])
+        signs = "; ".join(f"{s['entity']}" + (f" as {s['title']}" if s["title"] else "") for s in p["signs_for"][:2])
         if not roles and not signs:
             continue
+        n += 1
         lines.append(f"- {p['name']}: {roles or 'no role stated'}" + (f" | signs for: {signs}" if signs else ""))
     for o in reg.get("orgs", []):
         if o["governance_rights"]:
-            lines.append(f"- {o['name']} (entity): " + "; ".join(f"{r['right']} ({r['source']})" for r in o["governance_rights"][:3])
+            lines.append(f"- {o['name']} (entity): " + "; ".join(f"{r['right'][:160]}" for r in o["governance_rights"][:2])
                          + (f" | its signatories: {', '.join(o['signatories'][:4])}" if o["signatories"] else ""))
     return "\n".join(lines)
 

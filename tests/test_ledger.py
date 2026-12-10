@@ -83,7 +83,7 @@ def test_render_lists_multi_source_and_issues_only():
     text = ledger.render({"facts": facts, "issues": [
         {"item": "Clarify intended use", "status": "resolved", "raised_by": "regulator", "source": "a.pdf",
          "date": "2030-03-01", "resolved_by": "b.pdf", "resolution": "clarified", "resolution_date": "2030-04-01"}]})
-    assert "cash balance: $200,000" in text and "Other values: $250,000" in text
+    assert "cash balance: $200,000" in text and "superseded: $250,000 (model.xlsx)" in text
     assert "employees" not in text  # single source: already in the evidence pack
     assert "[resolved] Clarify intended use" in text and "by b.pdf" in text
 
@@ -105,3 +105,16 @@ def test_reading_fails_loudly_when_no_card_at_all():
     todo = [{"file_id": str(i), "chunks": ["x"]} for i in range(3)]
     with pytest.raises(RuntimeError, match="no fact card"):
         reading._finalize("job", todo, {}, [ValueError("400 grammar too large")], True, reading._new_stats())
+
+
+def test_page_refs_and_periods():
+    assert ledger.clean_value("$211,810 (p. 10)") == "$211,810"
+    assert ledger._value_key("$211,810 (p. 10)") == ledger._value_key("$211,810 (p. 7)")
+    assert ledger._period("revenue", "FY2027", "$1.9M") == "2027"
+    assert ledger._period("cash balance", "June 30, 2030", "$5") == ""
+    files = [{"id": i, "digest": {"ledger_facts": [lf]}} for i, lf in enumerate([
+        {"subject": "the company", "attribute": "revenue", "value": "$1.3M (p. 7)", "as_of": "2022"},
+        {"subject": "the company", "attribute": "revenue", "value": "$83.6M (p. 1)", "as_of": "2032"}])]
+    reg = {str(i): {"path": f"d{i}.pdf", "doc_date": "", "authority": 4, "tags": []} for i in range(2)}
+    facts = ledger.resolve(ledger.collect(files, reg, set()))
+    assert len(facts) == 2 and all(f["status"] == "agreed" for f in facts)

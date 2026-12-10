@@ -17,4 +17,12 @@ def run_absence_check(task: dict) -> dict:
     except Exception as exc:
         if task["attempts"] + 1 < repo.MAX_TASK_ATTEMPTS:
             raise
+        # Leave a visible trace (GET /jobs/{id}/verification-log).
+        import json
+        import traceback
+        from app import storage
+        storage.put_bytes(verify.log_key(job_id), json.dumps(
+            {"failed": True, "error": f"{type(exc).__name__}: {exc}"[:1000],
+             "traceback": traceback.format_exc()[-3000:]}, indent=1).encode("utf-8"),
+            content_type="application/json")
         return {"failed": True, "error": str(exc)[:300]}

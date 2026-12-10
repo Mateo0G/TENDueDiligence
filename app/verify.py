@@ -168,7 +168,13 @@ def fact_store(job: dict) -> str:
 def run(job_id, company_name: str) -> dict:
     from app import claude_client
 
-    result = {"absence": absence.run(job_id, company_name)}  # rewrites its own corrections
+    errors = []
+    try:
+        result = {"absence": absence.run(job_id, company_name)}  # rewrites its own corrections
+    except Exception as exc:  # each step is independent: log and go on
+        log.exception("absence check failed")
+        errors.append(f"absence: {type(exc).__name__}: {str(exc)[:400]}")
+        result = {"absence": {"error": errors[-1]}}
     job = repo.get_job(job_id)
     sections = repo.list_report_sections(job_id)
     texts = _report_texts(sections)
@@ -189,8 +195,13 @@ def run(job_id, company_name: str) -> dict:
     kf = job.get("key_facts") or {}
     own = ledger._own_names([company_name, job.get("company_name") or "", kf.get("legal_name") or "",
                              kf.get("short_name") or ""])
-    atoms = consistency.extract(company_name, claims, consistency._authority_lines(job))
-    cmp = consistency.compare(atoms, by_claim, (job.get("structured_facts") or {}).get("ledger"), own)
+    try:
+        atoms = consistency.extract(company_name, claims, consistency._authority_lines(job))
+        cmp = consistency.compare(atoms, by_claim, (job.get("structured_facts") or {}).get("ledger"), own)
+    except Exception as exc:
+        log.exception("consistency pass failed")
+        errors.append(f"consistency: {type(exc).__name__}: {str(exc)[:400]}")
+        atoms, cmp = [], {"groups": 0, "conflicts": [], "fixes": []}
     contradictions = [{**by_claim[f["id"]], "correction": f["fix"]} for f in cmp["fixes"]]
     # 3b. role claims against the entity/role register (Python)
     roles = rosters.role_conflicts([(c["id"], c["sentence"]) for c in claims],
@@ -251,7 +262,7 @@ def run(job_id, company_name: str) -> dict:
         "forbidden_phrases": [{k: p[k] for k in ("section_key", "issue")} for p in phrases],
         "role_conflicts": [{"section_key": by_claim[r["id"]]["section_key"], "sentence": by_claim[r["id"]]["sentence"],
                             "person": r["person"], "word": r["word"]} for r in roles],
-        "units_rewritten": patched, "skipped_for_budget": skipped, "absence": result["absence"]}
+        "units_rewritten": patched, "skipped_for_budget": skipped, "absence": result["absence"], "errors": errors}
     storage.put_bytes(log_key(job_id), json.dumps(log_doc, indent=1).encode("utf-8"), content_type="application/json")
     fixed_ids = {c["id"] for c in contradictions
                  if rewrites_done.get((c["section_key"], tuple(c["path"])))} if edits and not skipped else set()
