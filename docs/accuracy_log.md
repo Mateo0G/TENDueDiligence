@@ -22,3 +22,4 @@ Calibration: the Nov 23 "Cari Final" draft (job d809e7e9, the latest CARI run on
 | 2.9 | Executive summary from full sections with hidden sentence-level source ids | cdfa7a8 | Executive Summary | pending | | | |
 | 2.10 | Cross-section consistency pass, small rewrite batches, consistency_report.json + gate | ebc4e08 | all (verification) | pending | | | |
 | — | Research uses its full search budget (was 7 of 19) | d056607 | Competition, Exit | pending | | | |
+| — | Phase 2 run 1 (job 4403585a) -- INVALID: card v4 schema rejected by the API ("grammar too large"), so no fact cards; drafted without the evidence pack | ebc4e08..1084a64 | all | 60.7% (not a valid measurement) | Sales 60, Financial 67, Team 50, Sci/Reg 50, IP 67, Corporate 55, Contracts 69, Comp/Exit 70 | 1 (R01) | $4.12 through Stage 3, no reading cost; consistency: 35 conflicts, 28 unresolved |
