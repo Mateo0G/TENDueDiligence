@@ -11,9 +11,12 @@ the Key Facts sheet, the web research memo, and this pack -- stored once
 per job (drafting_context) so the bytes are identical and the prompt cache
 serves it to ~24 calls at a tenth of the input price.
 """
+import logging
 import re
 
 from app import extract, repo, storage
+
+log = logging.getLogger("evidence")
 
 PACK_CHARS = 170_000          # ~47k tokens of digests
 DECK_CHARS = 30_000
@@ -256,6 +259,15 @@ def _structured_block(job: dict) -> str:
     return out + ("\n\n" + led if led else "") + ("\n\n" + reg if reg else "")
 
 
+def _update_block(job_id) -> str:
+    from app import doc_registry
+    try:
+        return doc_registry.render_update_window(doc_registry.update_window(doc_registry.build(job_id)))
+    except Exception as exc:  # never block drafting on this
+        log.warning("update window: %s", exc)
+        return ""
+
+
 def build_drafting_context(job_id) -> str:
     job = repo.get_job(job_id)
     return "\n".join([
@@ -267,6 +279,8 @@ def build_drafting_context(job_id) -> str:
         render_key_facts(job.get("key_facts")),
         "",
         _structured_block(job),
+        "",
+        _update_block(job_id),
         "",
         "### Web research memo (public sources, gathered for this report)",
         render_research(job.get("research")),

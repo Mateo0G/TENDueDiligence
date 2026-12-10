@@ -59,6 +59,11 @@ def _intro(extra: str = "") -> Sub:
 
 REPORTS: tuple[Report, ...] = (
     Report("executive_summary", "Executive Summary", "", "Executive Summary", 1, (
+        Sub(INTRO, "", "_intro",
+            'The summary\'s opening: ONE paragraph of 60-150 words that starts with the bold lead-in '
+            '"**Update.**" and names the most recent diligence documents (from the "Latest-update documents" '
+            "list, with their dates): what each one adds, and which earlier open items it closes. No heading "
+            "and no callout."),
         Sub("sales", "Sales and Marketing", "Sales and Marketing",
             "Customers and channel, pricing and reimbursement/payment, the revenue forecast and its key "
             "driver, market size, and the Team's view of how credible the commercial plan is."),

@@ -125,3 +125,47 @@ def build(job_id) -> list[dict]:
             "tags": d.get("tags") or [],
         })
     return out
+
+
+# Responses and confirmations always count as "latest update" documents.
+_RESPONSE = re.compile(r"response|counsel|attorney|legal opinion|confirmation|clarification|follow.up|"
+                       r"answers? to|diligence request", re.I)
+
+
+def update_window(entries: list[dict], days: int = 30, limit: int = 40) -> list[dict]:
+    """The data room's latest-update documents (2.7): those dated within
+    `days` of the newest dated document, those uploaded after the first
+    upload day (a later batch), and every company response or counsel
+    letter. Newest first."""
+    today = dt.date.today().isoformat()
+    dated = sorted(e["doc_date"] for e in entries if e["doc_date"] and e["doc_date"] <= today)
+    cutoff = (dt.date.fromisoformat(dated[-1]) - dt.timedelta(days=days)).isoformat() if dated else ""
+    added = sorted(e["added_date"] for e in entries if e.get("added_date"))
+    first_upload = added[0] if added else ""
+    out = []
+    for e in entries:
+        if e["execution_status"] == "superseded":
+            continue
+        why = []
+        if cutoff and e["doc_date"] and cutoff <= e["doc_date"] <= today:
+            why.append("recent")
+        if first_upload and e.get("added_date") and e["added_date"] > first_upload:
+            why.append("added later")
+        if _RESPONSE.search(f"{e['doc_type']} {e['title']} {e['path']}"):
+            why.append("response/confirmation")
+        if why:
+            out.append({**e, "why": why})
+    out.sort(key=lambda e: (e["doc_date"] or "", e.get("added_date") or ""), reverse=True)
+    return out[:limit]
+
+
+def render_update_window(entries: list[dict]) -> str:
+    if not entries:
+        return ""
+    return "\n".join(["### Latest-update documents",
+                      "Each of these documents must be reflected where relevant. If it closes an issue, say so. "
+                      "Prefer the data room's own response letters and counsel confirmations over inferences."]
+                     + [f"- {e['path']} -- {e['doc_type'] or 'document'}"
+                        + (f", {e['doc_date']}" if e["doc_date"] else ", undated")
+                        + (f", {e['execution_status']}" if e["execution_status"] not in ("not_applicable", "unknown") else "")
+                        for e in entries])

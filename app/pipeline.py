@@ -374,7 +374,7 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
                   f"length for this part; go shorter where the evidence is thin, and no longer."
                   if words else "")
         lines.append(f'- section_key "{key}": {heading}. {sub.guidance.format(company=company_name)}{length}')
-    if spec.produces_intro():
+    if spec.produces_intro() and spec.report != "executive_summary":
         lines.append(
             "Also fill `basis_of_preparation`: one or two sentences in the Team's style naming the specific "
             "documents (with dates) this report relies on, whether financial statements are audited if "
