@@ -29,7 +29,7 @@ def parse_date(text: str | None) -> str:
     m = re.search(r"\b(\d{4})-(\d{1,2})-(\d{1,2})", t)
     if m:
         return _iso(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-    m = re.search(r"\b(\d{1,2})/(\d{1,2})/(\d{2,4})\b", t)
+    m = re.search(r"\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b", t)
     if m:
         y = int(m.group(3))
         return _iso(y + 2000 if y < 100 else y, int(m.group(1)), int(m.group(2)))

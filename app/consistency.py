@@ -6,8 +6,9 @@
    Key Facts sheet.
 2. Python groups claims by normalized subject + attribute (the ledger's
    keys) and compares values. The value to keep: a computed/Key Facts
-   line first, then the fact ledger, then a clear majority of the report's
-   own sections. Otherwise the conflict is unresolved.
+   line first, then the fact ledger; a clear majority of the report's
+   own sections is only reported, never rewritten. Values that differ only in
+   format, rounding or unit scale are the same value.
 3. Each sentence stating another value becomes a paragraph-only fix for
    the rewrite call (verify.run sends those in small batches).
 4. consistency_report.json: claims checked, conflicts found / to fix /
@@ -17,7 +18,6 @@
 import json
 import logging
 import re
-from collections import Counter
 
 from app import doc_registry
 from app import ledger as ledger_mod
@@ -66,6 +66,61 @@ def extract(company_name: str, sentences: list[dict], authority: list[str]) -> l
     return out
 
 
+_NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|m|mm|million|b|billion|bn)?\b", re.I)
+_SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mm": 1e6, "million": 1e6, "b": 1e9, "billion": 1e9, "bn": 1e9}
+
+
+def _numbers(v: str) -> list[tuple[float, float]]:
+    """(value, rounding unit) for each number in a value string."""
+    out = []
+    for m in _NUM.finditer(v or ""):
+        raw = m.group(1).replace(",", "")
+        try:
+            n = float(raw)
+        except ValueError:
+            continue
+        dec = len(raw.split(".")[1]) if "." in raw else 0
+        scale = _SCALE.get((m.group(2) or "").lower(), 1)
+        out.append((n * scale, 10 ** -dec * scale))
+    return out
+
+
+def _num_eq(a: tuple[float, float], b: tuple[float, float]) -> bool:
+    (x, ux), (y, uy) = a, b
+    for k in (1, 1e3, 1e6, 1e-3, 1e-6):   # "$43.8M" vs "43,800" (in thousands)
+        yy, uu = y * k, uy * k
+        if abs(x - yy) <= max(0.5 * max(ux, uu), 0.006 * max(abs(x), abs(yy))):
+            return True
+    return False
+
+
+def same_value(a: str, b: str) -> bool:
+    """Equal allowing format, rounding and unit-scale differences, or when
+    one value's figures are all contained in the other's."""
+    da, db = doc_registry.parse_date(a), doc_registry.parse_date(b)
+    na, nb = _numbers(a), _numbers(b)
+    dateish = re.compile(r"[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2}|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b")
+    if da and db and dateish.search(a) and dateish.search(b):
+        return da == db
+    if na and nb:
+        small, big = (na, nb) if len(na) <= len(nb) else (nb, na)
+        return all(any(_num_eq(x, y) for y in big) for x in small)
+    ta, tb = " ".join(ledger_mod._words(a)), " ".join(ledger_mod._words(b))
+    return ta == tb or (bool(ta) and bool(tb) and (ta in tb or tb in ta))
+
+
+def _clusters(values: list[str]) -> list[list[str]]:
+    out: list[list[str]] = []
+    for v in values:
+        for c in out:
+            if same_value(v, c[0]):
+                c.append(v)
+                break
+        else:
+            out.append([v])
+    return out
+
+
 def compare(claims: list[dict], sentences: dict[str, dict], ledger: dict | None, own: set[str]) -> dict:
     """Group claims and decide each conflict. Returns {"groups": n,
     "conflicts": [...], "fixes": [...]} -- fixes are per report sentence."""
@@ -83,33 +138,27 @@ def compare(claims: list[dict], sentences: dict[str, dict], ledger: dict | None,
     conflicts, fixes = [], []
     for key, cs in groups.items():
         report = [c for c in cs if c["kind"] == "report"]
-        values = {ledger_mod._value_key(c["value"]) for c in cs}
-        if len(report) == 0 or len(values) < 2:
+        if not report or len(_clusters([c["value"] for c in cs])) < 2:
             continue
         auth = [c for c in cs if c["kind"] == "authority"]
-        auth_vals = Counter(ledger_mod._value_key(c["value"]) for c in auth)
-        keep, why, keep_text = None, "", None
-        if auth_vals and len(auth_vals) == 1:
-            keep, why = next(iter(auth_vals)), "computed facts / Key Facts"
-            keep_text = auth[0]["value"]
+        auth_clusters = _clusters([c["value"] for c in auth])
+        keep_text, why = None, ""
+        if len(auth_clusters) == 1:
+            keep_text, why = auth_clusters[0][0], "computed facts / Key Facts"
         elif key[:2] in led and not key[2]:
             f = led[key[:2]]
-            keep, why, keep_text = ledger_mod._value_key(f["value"]), f"the fact ledger ({f['source']})", f["value"]
-        else:
-            counts = Counter(ledger_mod._value_key(c["value"]) for c in report).most_common()
-            if len(counts) > 1 and counts[0][1] >= 2 and counts[0][1] > counts[1][1]:
-                keep, why = counts[0][0], "majority of the report's sections"
-                keep_text = next(c["value"] for c in report if ledger_mod._value_key(c["value"]) == keep)
+            keep_text, why = f["value"], f"the fact ledger ({f['source']})"
         sections = sorted({sentences[c["id"]]["section_key"] for c in report if c["id"] in sentences})
-        conflict = {"subject": cs[0]["subject"], "attribute": cs[0]["attribute"],
-                    "values": sorted({c["value"] for c in cs}), "sections": sections,
-                    "as_of": cs[0].get("as_of") or "", "keep": keep_text, "basis": why,
-                    "resolved": keep is not None}
-        conflicts.append(conflict)
-        if keep is None:
+        counts = sorted(((len(c), c[0]) for c in _clusters([c["value"] for c in report])), reverse=True)
+        conflicts.append({"subject": cs[0]["subject"], "attribute": cs[0]["attribute"],
+                          "as_of": cs[0].get("as_of") or "", "values": sorted({c["value"] for c in cs}),
+                          "sections": sections, "keep": keep_text, "basis": why, "resolved": keep_text is not None,
+                          # reported for review; a majority never triggers a rewrite
+                          "majority": counts[0][1] if len(counts) > 1 and counts[0][0] > counts[1][0] else None})
+        if keep_text is None:
             continue
         for c in report:
-            if ledger_mod._value_key(c["value"]) != keep and c["id"] in sentences:
+            if not same_value(c["value"], keep_text) and c["id"] in sentences:
                 fixes.append({"id": c["id"], "fix": f"If this sentence states \"{c['value']}\" as the {c['attribute']} "
                                                     f"of {c['subject']}, change it to {keep_text} (per {why}); "
                                                     f"leave it if it clearly refers to another date, scenario or "
