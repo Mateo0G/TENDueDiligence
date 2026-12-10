@@ -8,7 +8,7 @@ Calibration: the Nov 23 "Cari Final" draft (job d809e7e9, the latest CARI run on
 
 | # | Change | Commit | Sections to re-draft | Overall | Per section | Contradictions | Cost / run |
 |---|---|---|---|---|---|---|---|
-| 0 | Answer key removed from generation; structure-only style skeleton | b9cfa21 | all (fresh run) | pending (new baseline) | | | |
+| 0 | **Fresh no-leak baseline** (staging job 271ed980, code at b931698: leak removed, calculator, calibration guide) | b931698 | all (fresh run) | **64.3%** (2nd judge run 63.6%, −0.7) | Sales 65, Financial 58, Team 78, Sci/Reg 86, IP 61, Corporate 45, Contracts 69, Comp/Exit 60 | 3 (C03 notes "in progress", I01 three filings, T06 wrong observer) | $4.56 through Stage 3 (ingestion 0.31, research 0.44, drafting + verification 3.74, other 0.07); judge $1.42 for 2 runs |
 | — | Baseline: Nov 20 report (generated while the approved report leaked into prompts) | judge fix | — | 74.3% (76.4% before the guard; 2nd run 75.0%, −1.4 pts) | Sales 80, Financial 79, Team 94, Sci/Reg 71, IP 50, Corporate 70, Contracts 75, Comp/Exit 100 | 3 (F10 $5.26, I01 three filings, R01 POC framing) | judge $1.32 for 2 runs |
 | — | Reference point: Nov 15 report (job 4742c65f, also leaked) | judge fix | — | 48.6% (50.7% before the guard) | Sales 35, Financial 46, Team 56, Sci/Reg 57, IP 44, Corporate 65, Contracts 69, Comp/Exit 30 | 4 (F02, F04, I01, S01) | judge $0.63 |
 | — | Reference point: Nov 23 "Cari Final" draft (job d809e7e9, also leaked) | judge fix | — | 75.0% | Sales 65, Financial 75, Team 72, Sci/Reg 100, IP 67, Corporate 60, Contracts 81, Comp/Exit 100 | 4 (F10 $5.26, S01 2021 census as headline, T05, T06 wrong observer) | judge $0.69 |
