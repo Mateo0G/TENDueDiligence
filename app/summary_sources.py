@@ -14,7 +14,7 @@ listed as `untraced`.
 """
 import re
 
-from app import required_metrics, rosters
+from app import industry_modules, required_metrics, rosters
 
 SECTION_CAP = 6_000           # characters of one section's full text
 TOTAL_CAP = 170_000           # all sections together (~45k tokens)
@@ -29,7 +29,7 @@ def headline_facts(job: dict) -> list[tuple[str, str]]:
     led = sf.get("ledger")
     seen = set()
     n = 0
-    for m in required_metrics.metrics_for("executive_summary"):
+    for m in required_metrics.metrics_for("executive_summary", industry_modules.active(job)):
         for f in required_metrics.matches(m, led):
             key = (f["subject"], f["attribute"], f["value"])
             if key in seen:

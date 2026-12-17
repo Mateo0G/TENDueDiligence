@@ -20,6 +20,6 @@ def test_amounts_still_need_the_exact_figure():
 
 def test_metric_prefills_are_log_only(monkeypatch):
     monkeypatch.setattr(verify.required_metrics, "check_items",
-                        lambda rep, led: [{"report": rep, "token": "123,456", "fact": "x"}])
+                        lambda rep, led, modules=(): [{"report": rep, "token": "123,456", "fact": "x"}])
     req = verify.required_facts({"structured_facts": {}, "rosters": {}, "key_facts": {}})
     assert req and all(r.get("log_only") for r in req)

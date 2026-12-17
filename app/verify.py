@@ -23,7 +23,7 @@ import json
 import logging
 import re
 
-from app import absence, consistency, evidence, ledger, repo, required_metrics, rosters, storage, usage
+from app import absence, consistency, evidence, industry_modules, ledger, repo, required_metrics, rosters, storage, usage
 
 log = logging.getLogger("verify")
 
@@ -118,8 +118,9 @@ def required_facts(job: dict) -> list[dict]:
     led = sf.get("ledger")
     # Logged as gaps only: a metric pre-fill is a pattern match over the
     # ledger, too loose to rewrite the report from.
-    for rep in list(required_metrics.load()) + ["executive_summary"]:
-        req += [{**i, "log_only": True} for i in required_metrics.check_items(rep, led)]
+    modules = industry_modules.active(job)
+    for rep in required_metrics.reports(modules) + ["executive_summary"]:
+        req += [{**i, "log_only": True} for i in required_metrics.check_items(rep, led, modules)]
     return req
 
 
@@ -283,7 +284,7 @@ def run(job_id, company_name: str) -> dict:
     storage.put_bytes(log_key(job_id), json.dumps(log_doc, indent=1).encode("utf-8"), content_type="application/json")
     fixed_ids = {c["id"] for c in contradictions
                  if rewrites_done.get((c["section_key"], tuple(c["path"])))} if edits and not skipped else set()
-    g = consistency.gate(cmp["conflicts"])
+    g = consistency.gate(cmp["conflicts"], industry_modules.active(job))
     consistency.write_report(job_id, {
         "claims_checked": len(atoms), "sentences": len(claims), "groups": cmp["groups"],
         "conflicts_found": len(cmp["conflicts"]), "sentences_to_fix": len(cmp["fixes"]),

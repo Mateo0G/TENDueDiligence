@@ -166,9 +166,10 @@ def compare(claims: list[dict], sentences: dict[str, dict], ledger: dict | None,
     return {"groups": len(groups), "conflicts": conflicts, "fixes": fixes}
 
 
-def gate(conflicts: list[dict]) -> dict:
+def gate(conflicts: list[dict], modules: tuple[str, ...] = ()) -> dict:
     """Unresolved conflicts on a required metric fail the gate."""
-    pats = [re.compile(m["ledger"], re.I) for ms in required_metrics.load().values() for m in ms if m.get("ledger")]
+    pats = [re.compile(m["ledger"], re.I) for r in required_metrics.reports(modules)
+            for m in required_metrics.metrics_for(r, modules) if m.get("ledger")]
     bad = [c for c in conflicts if not c["resolved"] and any(p.search(c["attribute"]) for p in pats)]
     return {"status": "fail" if bad else "pass", "unresolved_required": bad}
 

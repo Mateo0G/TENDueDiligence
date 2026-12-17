@@ -20,12 +20,11 @@ financial:
   - {id: scenarios, label: "Base and downside scenarios: revenue, EBITDA and capital need in each", ledger: "scenario"}
 
 commercial:
-  - {id: universe, label: "Customer universe (sites/units and end users) with the source and date", ledger: "market size|customers|sites|patients|users|tam|sam|som", headline: true}
+  - {id: universe, label: "Customer universe (sites/units and end users) with the source and date", ledger: "market size|customers|sites|users|tam|sam|som", headline: true}
   - {id: concentration, label: "Concentration: top customers/operators/sites and their share", ledger: "concentration|top \\d|largest customer|market share"}
   - {id: signed_docs, label: "Signed customer documents by type (LOIs, pilots, POs, contracts) with dates", ledger: "loi|letter of intent|pilot|purchase order|customer agreement", headline: true}
   - {id: channel, label: "Channel / go-to-market plan", ledger: "channel|distribution|go.to.market|sales (model|plan)"}
   - {id: unit_economics, label: "Price, units per customer and net revenue per customer", ledger: "price|units per|revenue per|asp|gross margin"}
-  - {id: billing, label: "Billing or reimbursement route, with code and rate", ledger: "cpt|reimbursement|billing|payment rate|coverage"}
   - {id: milestones, label: "Forecast commercial milestones and downside cases", ledger: "milestone|launch|first (sale|revenue)"}
 
 hr:
@@ -53,16 +52,16 @@ corp_legal:
   - {id: closing_items, label: "Open closing items", ledger: "closing|condition|outstanding item"}
 
 contracts:
-  - {id: agreements, label: "Material agreements by category (license, supply, services, clinical, grants) with status (executed / unsigned / expired)", ledger: "agreement|contract|license|purchase order|grant", headline: true}
+  - {id: agreements, label: "Material agreements by category (license, supply, services, research, grants) with status (executed / unsigned / expired)", ledger: "agreement|contract|license|purchase order|grant", headline: true}
 
 scitech:
-  - {id: performance, label: "Key performance results with n and matrix (accuracy, precision, correlation)", ledger: "\\brecovery\\b|\\bcv\\b|\\blod\\b|correlation|sensitivity|specificity|accuracy|precision", headline: true}
+  - {id: performance, label: "Key performance or test results with n and test conditions", ledger: "accuracy|precision|performance|test result|yield|failure rate|efficiency|correlation", headline: true}
   - {id: data_maturity, label: "Data maturity: what has been tested on which build, and what remains", ledger: "verification|validation|study|prototype|design freeze"}
 
 regulatory:
-  - {id: pathway, label: "Regulatory pathway as currently planned (not superseded plans)", ledger: "pathway|510\\(k\\)|de novo|pma|clia|waiver|classification", headline: true}
-  - {id: presub, label: "Pre-submission meetings and their outcomes", ledger: "pre.sub|q.sub|meeting|feedback"}
-  - {id: timeline, label: "Timeline to submission and clearance", ledger: "submission|clearance|approval|timeline", headline: true}
+  - {id: pathway, label: "Regulatory, licensing and certification requirements as currently planned (not superseded plans)", ledger: "pathway|classification|certification|licen[cs]e|permit|registration|compliance", headline: true}
+  - {id: presub, label: "Meetings or correspondence with regulators, and their outcomes", ledger: "regulator|agency|inspection|meeting|feedback"}
+  - {id: timeline, label: "Timeline to required approvals, certifications or launch", ledger: "submission|certification|approval|launch|timeline", headline: true}
 
 competition:
   - {id: competitors, label: "Direct and indirect competitors, including the status quo", ledger: "competitor|competing"}

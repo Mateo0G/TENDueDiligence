@@ -13,6 +13,8 @@ import re
 
 import yaml
 
+from app import industry_modules
+
 PATH = pathlib.Path(__file__).resolve().parent.parent / "config" / "required_metrics.yaml"
 MAX_VALUES = 3
 MAX_CHECKS = 12
@@ -23,11 +25,28 @@ def load() -> dict[str, list[dict]]:
     return yaml.safe_load(PATH.read_text(encoding="utf-8")) or {}
 
 
-def metrics_for(report: str) -> list[dict]:
-    cfg = load()
+def _merged(report: str, modules: tuple[str, ...]) -> list[dict]:
+    """The base metrics of a report with the active industry modules'
+    metrics merged in: a module metric with a base metric's id replaces it,
+    others are added."""
+    out = list(load().get(report) or [])
+    for m in industry_modules.metrics(report, modules):
+        i = next((k for k, b in enumerate(out) if b.get("id") == m.get("id")), None)
+        if i is None:
+            out.append(m)
+        else:
+            out[i] = m
+    return out
+
+
+def reports(modules: tuple[str, ...] = ()) -> list[str]:
+    return list(dict.fromkeys(list(load()) + sorted(industry_modules.metric_reports(modules))))
+
+
+def metrics_for(report: str, modules: tuple[str, ...] = ()) -> list[dict]:
     if report == "executive_summary":
-        return [{**m, "report": r} for r, ms in cfg.items() for m in ms if m.get("headline")]
-    return [{**m, "report": report} for m in cfg.get(report) or []]
+        return [{**m, "report": r} for r in reports(modules) for m in _merged(r, modules) if m.get("headline")]
+    return [{**m, "report": report} for m in _merged(report, modules)]
 
 
 def matches(metric: dict, ledger: dict | None) -> list[dict]:
@@ -41,8 +60,8 @@ def matches(metric: dict, ledger: dict | None) -> list[dict]:
     return hits[:MAX_VALUES]
 
 
-def render(report: str, ledger: dict | None) -> str:
-    ms = metrics_for(report)
+def render(report: str, ledger: dict | None, modules: tuple[str, ...] = ()) -> str:
+    ms = metrics_for(report, modules)
     if not ms:
         return ""
     head = ("### Headline metrics the executive summary must state" if report == "executive_summary"
@@ -81,11 +100,11 @@ def _token(value: str) -> str | None:
     return best
 
 
-def check_items(report: str, ledger: dict | None) -> list[dict]:
+def check_items(report: str, ledger: dict | None, modules: tuple[str, ...] = ()) -> list[dict]:
     """(report, token, fact) for verify.required_facts: the top ledger
     value of each metric, when it carries a figure and is resolved."""
     out = []
-    for m in metrics_for(report):
+    for m in metrics_for(report, modules):
         f = next((x for x in matches(m, ledger) if x["status"] != "unresolved" and x["authority"] >= 3), None)
         tok = _token(f["value"]) if f else None
         if tok:
