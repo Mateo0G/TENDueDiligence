@@ -481,7 +481,9 @@ def target_words(spec: SectionSpec) -> int:
 # ----------------------------------------------------------------- names --
 
 _ENTITY = re.compile(r",?\s+(inc|llc|l\.l\.c|corp|corporation|ltd|limited|pbc|co)\.?$", re.I)
-LEAK_PATTERNS = [r"\bZZ\b", r"delete me", r"Stage 2 Test", r"\(test\)"]
+# "(test)" counts only after the company's own name (a test-job label such
+# as "Acme (test)"), not in ordinary text ("Cassette (test) price").
+LEAK_PATTERNS = [r"\bZZ\b", r"delete me", r"Stage 2 Test"]
 
 
 def _short_name(legal: str) -> str:
@@ -525,6 +527,9 @@ def leaked_names(job_id, job_label: str, texts: list[str]) -> list[str]:
     """Test/project labels that must never appear in a report."""
     legal, short = company_names(job_id, job_label)
     patterns = list(LEAK_PATTERNS)
+    names = [n.strip() for n in {legal, short, job_label or ""} if n and n.strip()]
+    if names:
+        patterns.append(r"(?:" + "|".join(re.escape(n) for n in names) + r")\s*\(test\)")
     if job_label and job_label.strip().lower() not in (legal.lower(), short.lower())             and job_label.strip().lower() not in legal.lower():
         patterns.append(re.escape(job_label.strip()))
     joined = "\n".join(texts)
