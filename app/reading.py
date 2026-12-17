@@ -11,10 +11,11 @@ Per file (app/ingest.py does the extraction):
    (pages extracted vs. pages present) recorded on the file.
 3. Execution status from signature evidence; a signature page that is
    unclear is checked visually (one page, capped).
-4. Fact card (FactCard) from the reading model, at hybrid depth: every
-   page of legal, financial, IP, HR, regulatory and investor documents (in
-   ~9k-token chunks); first, last and signature pages of routine material
-   (bank statements, certificates, insurance, invoices). A page whose text
+4. Fact card (FactCard) from the reading model: every page of every
+   document (in ~9k-token chunks, merged into one card), except routine
+   material -- bank statements, invoices, tax forms, insurance and
+   good-standing certificates, logos and photos -- which is read from its
+   first, last and signature pages. A page whose text
    is identical to one already read in this data room (the same note,
    warrant or consent form signed by different investors) is not re-read.
 """
@@ -35,7 +36,12 @@ CALL_CHARS = 90_000              # text per reading call
 MAX_DOCS_PER_CALL = 10            # v4 cards are longer; keep each call well under its output cap
 FILES_PER_TASK = 6
 SAMPLE_CHARS = 12_000            # routine documents: first/last/signature pages up to this
-LONG_DOC_PAGES = int(os.environ.get("LONG_DOC_PAGES", "25"))  # longer documents are summarized from selected pages
+# READ_VERSION 2: whole documents (was: the 25 most fact-dense pages of
+# longer ones) and a narrower routine list. Cards made before are re-read
+# only where that changes what is read (card_outdated).
+READ_VERSION = 2
+OLD_LONG_DOC_PAGES = 25
+LONG_DOC_PAGES = int(os.environ.get("LONG_DOC_PAGES", "400"))  # safety cap: beyond it, selected pages only
 LONG_HEAD_PAGES = max(LONG_DOC_PAGES // 2, 3)
 LONG_TAIL_PAGES = max(LONG_DOC_PAGES // 6, 1)
 VISION_PAGE_LIMIT = int(os.environ.get("VISION_PAGE_LIMIT", "60"))          # per data room
@@ -46,6 +52,14 @@ BATCH_POLL_SECONDS = 30
 BATCH_MAX_WAIT_SECONDS = int(os.environ.get("BATCH_MAX_WAIT_SECONDS", str(90 * 60)))
 
 _ROUTINE = re.compile(
+    r"bank[ _-]?statement|statement[ _-]?\d|invoice|receipt|\bw-?9\b|\bw-?2\b|1099|certificate of (good standing|"
+    r"insurance)|insurance certificate|\bcoi\b|good standing|\bnda\b|non-?disclosure|confidentiality agreement|"
+    r"logo|headshot|photo",
+    re.I,
+)
+# The list before READ_VERSION 2 (policies, handbooks, brochures and any
+# "insurance" file were sampled): used only to find cards to re-read.
+_OLD_ROUTINE = re.compile(
     r"bank[ _-]?statement|statement[ _-]?\d|invoice|receipt|\bw-?9\b|\bw-?2\b|1099|certificate of (good standing|"
     r"insurance)|good standing|insurance|handbook|\bpolicy\b|\bnda\b|non-?disclosure|confidentiality agreement|"
     r"logo|headshot|photo|brochure",
@@ -60,6 +74,32 @@ def file_path_label(f: dict) -> str:
 def read_mode(f: dict) -> str:
     """'full' (every page to the fact-card model) or 'sample'."""
     return "sample" if _ROUTINE.search(f"{f.get('source_path') or ''} {f['original_filename']}") else "full"
+
+
+def card_outdated(card: dict | None, page_count: int, f: dict) -> bool:
+    """A cached or stored card from before READ_VERSION that read less of
+    the document than reading now does."""
+    if not card or (card.get("read_version") or 1) >= READ_VERSION:
+        return False
+    name = f"{f.get('source_path') or ''} {f['original_filename']}"
+    if read_mode(f) != "full":
+        return False
+    return page_count > OLD_LONG_DOC_PAGES or bool(_OLD_ROUTINE.search(name))
+
+
+_NOW_SUPPORTED = (".doc", ".dot", ".ppt", ".pps", ".xls", ".rtf")
+
+
+def needs_reread(f: dict) -> bool:
+    """Files of an existing job whose reading would now differ: unsupported
+    legacy formats that can now be read, and cards that read less of the
+    document than reading now does."""
+    d = f.get("digest") or {}
+    if not d or d.get("duplicate_of"):
+        return False
+    if d.get("fallback"):
+        return f["original_filename"].lower().endswith(_NOW_SUPPORTED)
+    return card_outdated(d.get("fact_card"), int(d.get("pages_total") or 0), f)
 
 
 _STAMP = re.compile(r"(?im)^.*(envelope id|docusign|carta|page \d+ of \d+).*$")
@@ -124,7 +164,10 @@ def _model_text(f: dict, pages: list[dict], seen: dict, mode: str) -> tuple[str,
     if len(pages) < total:
         skipped = total - len(pages)
         note = (f"[{skipped} of this document's {total} pages are not shown here: they were extracted and are "
-                f"searchable, but only the opening, closing, signature and most fact-dense pages are summarized]")
+                f"searchable, but only the opening, closing, signature and most fact-dense pages are summarized]"
+                if mode == "full" else
+                f"[{skipped} of this routine document's {total} pages are not shown here: they were extracted "
+                f"and are searchable]")
         pages = pages + [{"no": total + 1, "label": "", "text": note, "text_hash": None, "is_signature": False}]
     out, used, n = [], 0, 0
     for p in pages:
@@ -132,6 +175,7 @@ def _model_text(f: dict, pages: list[dict], seen: dict, mode: str) -> tuple[str,
         h = p["text_hash"]
         if h and len(p["text"]) > 200 and h in seen and seen[h][0] != f["original_filename"]:
             out.append(f"{head} (identical to {seen[h][0]} page {seen[h][1]}; read there)")
+            n += 1  # covered: its text is read in the other file
             continue
         if h and len(p["text"]) > 200:
             seen.setdefault(h, (f["original_filename"], p["no"]))
@@ -369,7 +413,8 @@ def _prepare(job_id, file_ids: list[str], stats: dict) -> list[dict]:
             meta["text_key"] = key
             meta["text_hash"] = content_hash(full_text)
 
-        if cached is not None and cached.get("card") and cached.get("card_version") == CARD_VERSION:
+        if cached is not None and cached.get("card") and cached.get("card_version") == CARD_VERSION \
+                and not card_outdated(cached["card"], page_count, f):
             repo.set_file_digest(file_id, card_to_digest(cached["card"], f, {**meta, "from_cache": True}))
             stats["cached"] += 1
             continue
@@ -452,7 +497,7 @@ def _finalize(job_id, todo: list[dict], cards: dict, errors: list, final_attempt
                     f, str(errors[0]) if errors else "the reading model returned no card", d["meta"]))
                 stats["failed"] += 1
                 continue
-        card = _merge([got[i] for i in sorted(got)])
+        card = {**_merge([got[i] for i in sorted(got)]), "read_version": READ_VERSION}
         repo.set_file_digest(d["file_id"], card_to_digest(card, f, d["meta"]))
         cached = repo.get_extraction_cache(d["sha"], ingest.EXTRACT_VERSION)
         repo.put_extraction_cache(d["sha"], ingest.EXTRACT_VERSION, d["kind"], d["page_count"],

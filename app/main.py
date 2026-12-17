@@ -148,6 +148,9 @@ class DataroomFileOut(BaseModel):
     page_count: int | None = None        # pages (sheets, slides) in the file
     pages_extracted: int | None = None   # of those, how many were read (text, OCR or visually)
     executed: str | None = None          # agreements: yes / no / unclear (signature evidence)
+    pages_read: int | None = None        # of those, how many the fact-card model read (or read in an identical copy)
+    read_mode: str | None = None         # "full", or "sample" for routine files (key pages only)
+    extraction_note: str | None = None   # why a file was not (fully) read
 
 
 class UploadResult(BaseModel):
@@ -193,6 +196,9 @@ def _to_file_out(row: dict) -> DataroomFileOut:
         page_count=row.get("page_count"),
         pages_extracted=row.get("pages_extracted"),
         executed=row.get("executed"),
+        pages_read=(row.get("digest") or {}).get("pages_read"),
+        read_mode=(row.get("digest") or {}).get("read_mode"),
+        extraction_note=(row.get("digest") or {}).get("extraction_error"),
     )
 
 
@@ -490,17 +496,21 @@ def start_stage2(job_id: str):
 
 
 @app.post("/jobs/{job_id}/stage2/restart", response_model=Stage2Result)
-def restart_stage2(job_id: str):
+def restart_stage2(job_id: str, reread: bool = False):
     """Discards the drafted report and everything after it (QA, gap
     analysis, approval) and runs Stage 2 again on the documents already
     read -- for a job whose draft failed or predates a pipeline change.
-    Reading is not repeated, so this costs only Stage 2 itself."""
+    Reading is not repeated (costs only Stage 2), unless `reread=true`:
+    then files whose reading has improved since (newly supported formats,
+    long documents now read in full) are read again first."""
     job = _require_job(job_id)
-    running = [t for t in repo.list_tasks_for_job(job_id)
-               if t["stage"] >= pipeline.STAGE_DRAFTING and t["status"] == "running"]
+    tasks = repo.list_tasks_for_job(job_id)
+    running = [t for t in tasks if t["stage"] >= pipeline.STAGE_DRAFTING and t["status"] == "running"]
     if running:
         raise HTTPException(status_code=409, detail="Stage 2+ tasks are still running; wait for them to finish")
-    return Stage2Result(task_ids=pipeline.restart_stage2(job_id, job["company_name"]))
+    if reread and any(t["stage"] == pipeline.STAGE_INTAKE and t["status"] in ("pending", "running") for t in tasks):
+        raise HTTPException(status_code=409, detail="Documents are still being read; wait for reading to finish")
+    return Stage2Result(task_ids=pipeline.restart_stage2(job_id, job["company_name"], reread=reread))
 
 
 class UsageRow(BaseModel):

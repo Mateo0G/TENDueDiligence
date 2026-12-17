@@ -634,6 +634,12 @@ def set_file_digest(file_id, digest: dict) -> None:
         conn.execute("UPDATE dataroom_files SET digest=%s WHERE id=%s", (Json(digest), file_id))
 
 
+def clear_file_digest(file_id) -> None:
+    """Mark a file unread, so the next reading task reads it again."""
+    with pool.connection() as conn:
+        conn.execute("UPDATE dataroom_files SET digest=NULL WHERE id=%s", (file_id,))
+
+
 def get_dataroom_file(file_id) -> Optional[dict]:
     with pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:

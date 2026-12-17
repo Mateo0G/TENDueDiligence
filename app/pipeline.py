@@ -625,12 +625,39 @@ def persist_failed_draft(job_id: str, company_name: str, spec: SectionSpec, erro
                                        source_task_id, heading_level=1, meta={})
 
 
-def restart_stage2(job_id: str, company_name: str) -> list[str]:
+def create_reread_tasks(job_id: str, company_name: str) -> list[str]:
+    """Re-read the files whose reading would now differ
+    (reading.needs_reread): their digests are cleared and new reading
+    tasks queued. Pages come from the extraction cache; only those fact
+    cards are made again. Returns the files queued."""
+    import time
+
+    from app import reading
+
+    files = [f for f in repo.list_dataroom_files(job_id) if reading.needs_reread(f)]
+    ids = [str(f["id"]) for f in files]
+    stamp = int(time.time())
+    for f in files:
+        repo.clear_file_digest(f["id"])
+    for i in range(0, len(ids), reading.FILES_PER_TASK):
+        chunk = ids[i:i + reading.FILES_PER_TASK]
+        repo.create_task(job_id=job_id, stage=STAGE_INTAKE, task_type="read_files",
+                         task_key=f"reread{reading.READ_VERSION}:{chunk[0]}:{stamp}", depends_on=[],
+                         payload={"job_id": job_id, "file_ids": chunk, "company_name": company_name})
+    log.info("re-reading %d files of job %s", len(ids), job_id)
+    return ids
+
+
+def restart_stage2(job_id: str, company_name: str, reread: bool = False) -> list[str]:
     """Throw away the drafted report (and everything after it) and run
-    Stage 2 again on the documents already read -- reading is not repeated."""
+    Stage 2 again on the documents already read. With `reread`, files whose
+    reading has improved since they were read are read again first (Stage 2
+    waits for them)."""
     from app import storage
 
     repo.delete_stage_tasks(job_id, STAGE_DRAFTING)
+    if reread:
+        create_reread_tasks(job_id, company_name)
     try:
         storage.delete(evidence.drafting_context_key(job_id))
     except Exception:
