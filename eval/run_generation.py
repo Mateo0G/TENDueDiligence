@@ -71,6 +71,36 @@ def wait(api: Api, job: str, stage: int, what: str, timeout_min: int = 120) -> N
         time.sleep(POLL)
 
 
+def coverage(api: Api, job: str, out: pathlib.Path) -> dict:
+    """Pages in, pages extracted, pages read by the fact-card model, per
+    file and in total; files below 100% are listed with the reason."""
+    files = api.req("GET", f"/jobs/{job}").json().get("dataroom_files") or []
+    tot = {"files": len(files), "pages": 0, "extracted": 0, "read": 0}
+    short = []
+    for f in files:
+        pages, ext, read = f.get("page_count") or 0, f.get("pages_extracted") or 0, f.get("pages_read")
+        tot["pages"] += pages
+        tot["extracted"] += ext
+        tot["read"] += read if read is not None else 0
+        reason = []
+        if f.get("digest_status") in (None, "unreadable") or pages == 0:
+            reason.append(f.get("extraction_note") or f"not read ({f.get('digest_status')})")
+        if ext < pages:
+            reason.append(f"{ext}/{pages} pages extracted")
+        if read is not None and read < ext:
+            reason.append(f"{read}/{ext} pages read by the fact-card model"
+                          + (" (routine file: key pages)" if f.get("read_mode") == "sample" else ""))
+        if reason:
+            short.append({"file": f["original_filename"], "why": "; ".join(reason)})
+    doc = {**tot, "below_100": short}
+    (out / "coverage.json").write_text(json.dumps(doc, indent=1))
+    log(f"coverage: {tot['files']} files, {tot['pages']} pages, {tot['extracted']} extracted, "
+        f"{tot['read']} read by the fact-card model; {len(short)} file(s) below 100%")
+    for s in short[:25]:
+        log(f"  - {s['file'][:70]}: {s['why']}")
+    return doc
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", required=True, help="deployment URL (staging)")
@@ -79,6 +109,8 @@ def main(argv=None):
     ap.add_argument("--job", help="existing job id to reuse")
     ap.add_argument("--sections", help="comma-separated drafting task keys to re-draft")
     ap.add_argument("--restart", action="store_true", help="re-run all of Stage 2 on --job")
+    ap.add_argument("--reread", action="store_true",
+                    help="with --restart: first re-read files whose reading has improved (legacy formats, long docs)")
     ap.add_argument("--label", default="run")
     ap.add_argument("--no-score", action="store_true")
     ap.add_argument("--judge-runs", type=int, default=1)
@@ -96,8 +128,10 @@ def main(argv=None):
             r = api.req("POST", f"/jobs/{job}/redraft", json={"task_keys": keys}).json()
             log(f"re-drafting {r['task_keys']}")
         elif a.restart:
-            api.req("POST", f"/jobs/{job}/stage2/restart")
-            log("Stage 2 restarted")
+            api.req("POST", f"/jobs/{job}/stage2/restart" + ("?reread=true" if a.reread else ""))
+            log("Stage 2 restarted" + (" (re-reading improved files first)" if a.reread else ""))
+            if a.reread:
+                wait(api, job, 1, "re-reading", timeout_min=180)
         elif not [t for t in api.req("GET", f"/jobs/{job}/tasks").json() if t["stage"] == 2]:
             # resume a fresh job whose reading is still running
             wait(api, job, 1, "reading", timeout_min=180)
@@ -138,6 +172,7 @@ def main(argv=None):
                 log(f"consistency: {c.get('conflicts_found', 0)} conflicts, {c.get('sentences_fixed', 0)} sentences "
                     f"fixed, {len(c.get('unresolved') or [])} unresolved; gate {g.get('status', '?')}"
                     + (f" ({len(g.get('unresolved_required') or [])} on required metrics)" if g.get("status") == "fail" else ""))
+    coverage(api, job, out)
     log(f"report cost so far ${cost.get('report_total_usd', 0):.2f}; saved to {out}")
     for stage, v in (cost.get("by_stage") or {}).items():
         log(f"  {stage:18} ${v['cost_usd']:.3f} ({v['calls']} calls)")
