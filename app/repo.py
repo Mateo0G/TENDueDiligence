@@ -485,6 +485,17 @@ def set_job_rosters(job_id, rosters: dict) -> None:
         conn.execute("UPDATE jobs SET rosters=%s, updated_at=now() WHERE id=%s", (Json(rosters), job_id))
 
 
+def set_job_profile_if_unset(job_id, profile: dict) -> dict:
+    """Store the company profile unless another task already did; return
+    the stored one, so every task of the job uses the same profile."""
+    with pool.connection() as conn:
+        conn.execute("UPDATE jobs SET profile=%s, updated_at=now() WHERE id=%s AND profile IS NULL",
+                     (Json(profile), job_id))
+        row = conn.execute("SELECT profile FROM jobs WHERE id=%s", (job_id,)).fetchone()
+    stored = row["profile"] if isinstance(row, dict) else (row[0] if row else None)
+    return stored or profile
+
+
 def set_job_research(job_id, research: dict) -> None:
     with pool.connection() as conn:
         conn.execute("UPDATE jobs SET research=%s, updated_at=now() WHERE id=%s", (Json(research), job_id))
@@ -586,7 +597,7 @@ def delete_stage_tasks(job_id, min_stage: int) -> int:
         conn.execute("DELETE FROM qa_scores WHERE job_id=%s", (job_id,))
         cur = conn.execute("DELETE FROM tasks WHERE job_id=%s AND stage>=%s", (job_id, min_stage))
         conn.execute(
-            "UPDATE jobs SET status='pending', draft_approved_at=NULL, key_facts=NULL, research=NULL, "
+            "UPDATE jobs SET status='pending', draft_approved_at=NULL, key_facts=NULL, research=NULL, profile=NULL, "
             "gap_analysis=NULL, mitigation_strategy=NULL, updated_at=now() WHERE id=%s",
             (job_id,),
         )

@@ -539,7 +539,7 @@ def _usage_stage(purpose: str) -> str:
         return "1 ingestion"
     if purpose.startswith(("research",)):
         return "2a research"
-    if purpose.startswith(("key_facts", "supersession", "issue_tracker", "cache_warmup", "draft:")):
+    if purpose.startswith(("key_facts", "supersession", "issue_tracker", "profile", "cache_warmup", "draft:")):
         return "2b drafting"
     if purpose.startswith(("absence", "verify", "consistency")):
         return "2c verification"
@@ -710,6 +710,17 @@ def consistency_report(job_id: str):
         return json.loads(storage.get_bytes(consistency.report_key(job_id)).decode("utf-8"))
     except Exception:
         raise HTTPException(status_code=404, detail="no consistency pass has run for this job")
+
+
+@app.get("/jobs/{job_id}/profile")
+def company_profile(job_id: str):
+    """The company profile (industry, business model, stage, regulators)
+    and the industry modules its documents switched on, with the evidence
+    for each (app/profile.py). 404 until Stage 2 has built it."""
+    job = _require_job(job_id)
+    if not job.get("profile"):
+        raise HTTPException(status_code=404, detail="no profile yet: it is built at the start of Stage 2")
+    return job["profile"]
 
 
 @app.get("/jobs/{job_id}/registry")

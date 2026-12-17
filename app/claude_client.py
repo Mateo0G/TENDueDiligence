@@ -136,7 +136,7 @@ marks (DocuSign/Carta envelope IDs, "/s/") or the text says it was signed; \
 substitute a familiar-sounding description the document does not use).
 - people: every person named, with role as this document states it (and dates -- e.g. "advisory board member until <date>", never upgrade an advisor to a director), prior employers from bios/resumes, equity (shares, options, strike, vesting) and compensation as stated -- so conflicts of interest and competitor backgrounds can be found across documents.
 - agreements: every agreement, engagement, order or letter this document evidences: counterparty, type, date, fee/economics, executed.
-- performance_metrics: analytical/clinical figures (recovery %, CV by level, LoD, correlation, sensitivity) with matrix (whole blood, plasma...) and n.
+- performance_metrics: measured performance or test figures (e.g. accuracy, precision, yield, failure rate, efficiency, sensitivity) with the sample, material or test condition and n.
 - ip_events: every patent/application number with each event (filed, assignment executed, assignment recorded, published), date and reel/frame.
 - instrument_state: for agreements and instruments, executed / partially_signed / unsigned / draft / form, from the signature pages and markings.
 - ledger_facts: the material values, one string each: "subject | attribute | value | as of" -- subject "the company" for the company itself; attribute a short lowercase noun phrase, worded the same way for the same kind of value in every document; value as written with its page; as of = the date the value is current as of (e.g. a balance-sheet date, not the print date), "" if none. Importance 5: up to 15 items; 4: up to 8; 3: up to 3; 2 or below: at most 1.
@@ -151,8 +151,8 @@ submissions and agency correspondence, pitch deck / executive summary. \
 Up to 25 items per list.
 4 = material: executed material contracts, offer letters / employment / \
 consulting / invention-assignment agreements, board and stockholder \
-consents, valuations (409A), clinical / validation / test reports, customer \
-letters / LOIs, market and reimbursement studies, project plans. Up to 12.
+consents, valuations (409A), validation / test / study reports, customer \
+letters / LOIs, market and pricing studies, project plans. Up to 12.
 3 = supporting: minutes, SOPs, investor updates, leases, insurance. Up to 6.
 2 = routine: NDAs, forms, certificates, bank statements (record the balance \
 and date), invoices. Up to 2.
@@ -173,7 +173,7 @@ termination.
 fees, equity (shares, strike, vesting), start date, invention assignment.
 - Patent documents: application numbers, titles, filing dates, priority \
 claims, assignees, assignment recordation (reel/frame, date).
-- Technical, clinical and regulatory documents: what was tested, how, n, \
+- Technical, study and regulatory documents: what was tested, how, n, \
 results with numbers, dates, agency feedback.
 
 report_tags: commercial, financial, deal_terms, corporate, contracts, team, \
@@ -361,19 +361,19 @@ specific facts to confirm.
 # (topic, gather calls [(instruction, seed kind, max searches)], write brief)
 RESEARCH_TOPICS = [
     ("competitors",
-     [("Direct competitors of {company} among these candidates: product, technology, specimen, regulatory "
-       "status, funding/ownership, pricing, traction.", "competitors_a", 3),
+     [("Direct competitors of {company} among these candidates: product, technology, regulatory or "
+       "certification status, funding/ownership, pricing, traction.", "competitors_a", 3),
       ("More direct and adjacent competitors of {company} among these candidates and any important ones they "
        "omit: product, regulatory status, funding/ownership, traction.", "competitors_b", 3)],
      """## Competitors
 Profile 8 to 12 direct and adjacent competitors of {company} -- every relevant \
 seed candidate and every competitor the data room names. For each: name, HQ, \
 founded, ownership / funding / latest valuation, product and how it works \
-(technology, specimen/input, setting, time to result), regulatory status, \
+(technology, inputs, where and how it is used), regulatory or certification status, \
 pricing, customers and traction, and how it compares with {company}'s \
 product. Note any competitor where {company}'s team previously worked."""),
     ("exits",
-     [("Acquisitions of companies comparable to {company} (point-of-care / diagnostics / this space): acquirer, "
+     [("Acquisitions of companies comparable to {company} ({industry}): acquirer, "
        "target, date, deal value, target revenue or stage.", "exits_a", 3),
       ("More comparable exits and their values, including these candidates: acquirer, date, value, stage.",
        "exits_b", 3)],
@@ -381,7 +381,7 @@ product. Note any competitor where {company}'s team previously worked."""),
 At least 7 acquisitions or exits comparable to {company}: acquirer, target, \
 date, deal value, the target's revenue or stage at the time, and the \
 multiple if known -- in a table. Then, for each plausible exit path \
-(strategic acquisition before revenue, after clearance, after commercial \
+(strategic acquisition before revenue, after a key product milestone, after commercial \
 traction; licensing; PE), the value range the comparables imply."""),
     ("acquirers",
      [("Likely acquirers for {company}: strategy, recent relevant acquisitions with dates and values.",
@@ -391,12 +391,12 @@ traction; licensing; PE), the value range the comparables imply."""),
 seed candidates: for each, the rationale (portfolio fit, stated strategy) \
 and its relevant acquisitions with dates and values."""),
     ("market",
-     [("Market size and growth for {company}'s market, the specific segment, reimbursement codes and payment "
-       "rates, and relevant regulatory precedents.", None, 3)],
-     """## Market size, reimbursement and trends
+     [("Market size and growth for {company}'s market ({industry}), the specific segment, pricing and who "
+       "pays, and the regulation that shapes the market.", None, 3)],
+     """## Market size, pricing and trends
 TAM/SAM figures with year and source and growth rates; the size of the \
-specific segment {company} sells into; billing codes, payment rates and \
-coverage; precedent clearances for similar products; and the industry \
+specific segment {company} sells into; price points and how customers \
+pay; the regulation that shapes the market; and the industry \
 trends and risks an investor should know."""),
 ]
 RESEARCH_CACHE_DAYS = int(os.environ.get("RESEARCH_CACHE_DAYS", "30"))
@@ -423,10 +423,13 @@ def _seeds(industries: list[dict], kind: str | None) -> list[str]:
     return list(ind.get(kind) or [])
 
 
-def _gather(company_name: str, instruction: str, seeds: list[str], max_uses: int, model: str) -> dict:
+def _gather(company_name: str, instruction: str, seeds: list[str], max_uses: int, model: str,
+            industry: str = "", extra: str = "") -> dict:
     """One search call. Returns notes, cited evidence, search/error counts."""
     client = _client()
-    text = instruction.format(company=company_name)
+    text = instruction.format(company=company_name, industry=industry or "this space")
+    if extra:
+        text += " " + extra
     if seeds:
         text += "\nCandidates: " + "; ".join(seeds)
     text += f"\nSearch budget: {int(max_uses)} searches -- use them all."
@@ -462,7 +465,7 @@ def _gather(company_name: str, instruction: str, seeds: list[str], max_uses: int
 
 
 def _write_section(company_name: str, industry: str, brief: str, gathered: list[dict], seeds: list[str],
-                   context: str) -> str:
+                   context: str, extra: str = "") -> str:
     evidence = []
     for g in gathered:
         if g["notes"]:
@@ -473,6 +476,7 @@ def _write_section(company_name: str, industry: str, brief: str, gathered: list[
     prompt = (
         f"Company: {company_name} ({industry or 'see context'}).\n\nWrite this memo section:\n\n"
         f"{brief.format(company=company_name)}\n\n"
+        + (f"Also cover: {extra}\n\n" if extra else "")
         + (f"Seed candidates to cover where relevant: {'; '.join(seeds)}\n\n" if seeds else "")
         + "### Search evidence (stripped to notes, title, URL and snippet)\n"
         + ("\n".join(evidence) if evidence else "(no search evidence for this topic -- mark facts unverified)")
@@ -490,19 +494,24 @@ def _write_section(company_name: str, industry: str, brief: str, gathered: list[
     return text if verified else text + "\n\n(Facts in this section not followed by a source are unverified.)"
 
 
-def research_market(company_name: str, context: str) -> dict:
+def research_market(company_name: str, context: str, profile: dict | None = None) -> dict:
     """The research memo: one section per topic, from the 30-day cache when
-    this company was researched (with sources) recently."""
+    this company was researched (with sources) recently. `profile`
+    (app/profile.py) gives the industry and the active industry modules,
+    whose research instructions are added to their topics."""
     import concurrent.futures
     import contextvars
     import re as _re
 
-    from app import industry_config, repo
+    from app import industry_config, industry_modules, repo
 
     industries = industry_config.detect(context)
-    industry = industries[0]["label"] if industries else ""
-    # v3: research before direct search + Sonnet write-up is ignored.
-    company_key = _re.sub(r"[^a-z0-9]+", "", company_name.lower()) + ":v3"
+    modules = industry_modules.active({"profile": profile})
+    industry = (profile or {}).get("industry") or (industries[0]["label"] if industries else "")
+    # v4: industry-neutral topics plus the active modules' additions.
+    company_key = (_re.sub(r"[^a-z0-9]+", "", company_name.lower()) + ":v4"
+                   + "".join(f"+{m}" for m in modules))
+    extras = {topic: industry_modules.research(topic, modules) for topic, _, _ in RESEARCH_TOPICS}
 
     sections, todo = {}, []
     for topic, calls, brief in RESEARCH_TOPICS:
@@ -512,9 +521,9 @@ def research_market(company_name: str, context: str) -> dict:
         else:
             todo.append((topic, calls, brief))
 
-    def gather(company, instruction, seeds, max_uses):
+    def gather(company, instruction, seeds, max_uses, extra):
         try:
-            return _gather(company, instruction, seeds, max_uses, RESEARCH_MODEL)
+            return _gather(company, instruction, seeds, max_uses, RESEARCH_MODEL, industry, extra)
         except anthropic.APIStatusError as exc:
             log.warning("research call failed: %s", exc)
             return {"notes": "", "cites": [], "errors": [f"api_{exc.status_code}"], "results": 0, "searches": 0}
@@ -524,14 +533,14 @@ def research_market(company_name: str, context: str) -> dict:
     gathered: dict[tuple, dict] = {}
     if jobs:
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(jobs)) as pool:
-            futs = {(t, n): pool.submit(contextvars.copy_context().run, gather, company_name, i, s, mu)
+            futs = {(t, n): pool.submit(contextvars.copy_context().run, gather, company_name, i, s, mu, extras[t])
                     for t, n, i, s, mu in jobs}
             gathered = {k: f.result() for k, f in futs.items()}
 
     def write(topic, calls, brief):
         g = [gathered[(topic, n)] for n in range(len(calls))]
         seeds = [s for _, kind, _ in calls for s in _seeds(industries, kind)]
-        return _write_section(company_name, industry, brief, g, seeds, context), g
+        return _write_section(company_name, industry, brief, g, seeds, context, extras[topic]), g
 
     if todo:
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(todo)) as pool:
@@ -553,7 +562,7 @@ def research_market(company_name: str, context: str) -> dict:
             if s["url"] not in seen:
                 seen.add(s["url"])
                 sources.append(s)
-    return {"memo": memo, "sources": sources, "industry": industry,
+    return {"memo": memo, "sources": sources, "industry": industry, "modules": list(modules),
             "searches": sum(s.get("searches", 0) for s in sections.values()),
             "search_errors": [e for s in sections.values() for e in s.get("errors", [])],
             "from_cache": sorted(t for t, s in sections.items() if s.get("cached"))}
@@ -581,7 +590,7 @@ letter", "the regulator's meeting minutes of <date>".
 - When sources disagree, use the most recent, executed, or most \
 authoritative version (as the Key Facts sheet resolves it) and say what \
 the other version said if the difference matters to an investor.
-- Describe the product, technology, specimen/input, and business model \
+- Describe the product, technology, inputs, and business model \
 exactly as the company's latest technical documents do. Do not substitute \
 a familiar-sounding description (e.g. calling an implanted sensor a \
 wearable, or an enterprise license a subscription) unless the documents say so.
@@ -900,6 +909,48 @@ def match_open_items(company_name: str, raised: list[str], answers: list[str]) -
             + "\n".join(answers))}],
     )
     return parse_structured_response(response, _ItemMatches).matches
+
+
+# ------------------------------------------------------- company profile --
+
+class _ModulePick(__import__("pydantic").BaseModel):
+    name: str
+    evidence: str
+
+
+class _Profile(__import__("pydantic").BaseModel):
+    industry: str
+    business_model: str
+    stage: str
+    regulated_by: list[str]
+    modules: list[_ModulePick]
+
+
+def company_profile(company_name: str, context: str, modules: dict[str, str]) -> _Profile:
+    """One reading-model call: what kind of company this is, from its own
+    documents, and which optional industry modules apply."""
+    listing = "\n".join(f"- {name}: {desc}" for name, desc in modules.items()) or "(none)"
+    response = _create(
+        _client(), "profile",
+        model=READ_MODEL,
+        **model_config.no_thinking(READ_MODEL),
+        max_tokens=1500,
+        system=("You classify a startup from its own data-room documents for a due diligence report. Base every "
+                "field only on the documents given; do not guess from the company's name. `industry`: a short "
+                "plain phrase for what the company sells and to whom. `business_model`: how it makes money. "
+                "`stage`: e.g. pre-product, pre-revenue, early revenue, growth, mature. `regulated_by`: the "
+                "kinds of regulator or rules that govern its products or operations (e.g. food safety, "
+                "consumer product safety, financial regulator, health-product regulator, data privacy); [] if "
+                "none stand out. `modules`: pick an optional module only when the documents clearly show its "
+                "description fits this company's own product, and quote or cite the document that shows it in "
+                "`evidence`; a passing mention, a competitor's product or an investor's other holdings is not "
+                "enough. JSON only."),
+        output_config=_output_config(_Profile, None, READ_MODEL),
+        messages=[{"role": "user", "content": (
+            f"Company: {company_name}.\n\nOptional modules (name: when it applies):\n{listing}\n\n"
+            f"### The company's documents\n{context}")}],
+    )
+    return parse_structured_response(response, _Profile)
 
 
 # ------------------------------------------------------ contradiction check --

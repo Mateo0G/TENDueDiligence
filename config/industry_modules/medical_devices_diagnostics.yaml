@@ -1,0 +1,165 @@
+# Optional industry module: medical devices and diagnostics.
+#
+# Switched on only when the company's own documents show its product is
+# regulated as a medical device or in-vitro diagnostic (app/profile.py):
+# the profile model must pick it, citing the documents, and at least
+# `confirm_hits` of `keywords` must appear in the company's materials. If
+# the model call fails, `min_hits` keywords switch it on.
+#
+# Everything below is merged over the industry-neutral base at drafting
+# time (app/industry_modules.py). No company's names or figures.
+
+label: Medical devices and diagnostics
+description: >-
+  The product is, or will be, regulated as a medical device or an in-vitro
+  diagnostic test (FDA 510(k), De Novo or PMA, CLIA, CE/IVDR or a similar
+  health-product regulator), or is sold to hospitals, laboratories or
+  clinicians with reimbursement by payers.
+keywords: [medical device, "510(k)", de novo, premarket, in vitro diagnostic, in-vitro diagnostic, ivd, clia,
+           iso 13485, 21 cfr 820, design controls, assay, immunoassay, point-of-care, point of care, cpt code,
+           predicate device, irb, clinical study, clinical trial, intended use, fda clearance, fda approval]
+min_hits: 4
+confirm_hits: 2
+
+# Subsections replaced for this industry: title and/or guidance (the
+# opening "_intro" takes `extra`, the text added after its callout rule).
+outline:
+  executive_summary:
+    sales:
+      guidance: >-
+        Customers and channel, pricing and reimbursement/payment, the revenue forecast and its key
+        driver, market size, and the Team's view of how credible the commercial plan is.
+  commercial:
+    sales:
+      guidance: >-
+        Target customer and how concentrated the market is, the sales motion (direct team sizing by
+        year, distributors/partners and when each channel opens), pre-launch customer building
+        (pilots, studies, research sales), and what gates commercial revenue. Include an H3
+        'Customer letters' (or 'Customer evidence') with a table of EVERY letter/LOI/MOU/customer
+        document in the dataroom: Organization | Document and date | Setting | What the document
+        actually states (binding or not, what is committed). Name distribution LOIs explicitly.
+    models:
+      guidance: >-
+        Pricing (per unit, per test, subscription, hardware), who pays and how (reimbursement codes,
+        payer coverage, budgets), unit economics/gross margin, and the revenue forecast: a table of
+        revenue by year and by line/channel exactly as in the financial model (e.g. the 5-8 year
+        plan through its final year), the penetration/volume assumptions behind it, and the model's
+        downside scenarios if any. Add H3s as needed (e.g. 'Pricing and reimbursement', 'Revenue
+        forecast', 'Customer economics') and test any retention/ROI claims made to customers.
+    marketing:
+      guidance: >-
+        Marketing activities, budget by year, conferences/KOLs/publications, positioning, and
+        whether the plan matches the sales model.
+    customer_input:
+      title: Provider Survey and Customer Input
+  scitech:
+    technical:
+      guidance: >-
+        H3 'Technical Summary'; H3 'How the Technology Works' -- describe the product, sample/input,
+        and mechanism EXACTLY as the most recent technical documents do (do not paraphrase the
+        specimen type, measurement principle, or form factor into something else); H3 'Development
+        Timeline' (table of milestones, done vs. planned, incl. design freeze/verification); H3
+        'Performance Data to Date' (every study/test result with n, metrics and conditions); H3
+        'Requirements Versus Evidence' (table: requirement | target | evidence to date | status).
+        Include a level-4 label 'Details Provided by {company}' before company-supplied claims.
+  hr:
+    _intro:
+      extra: >-
+        After the callout, cover the roster with level-3 headings: 'Board of Directors and Board
+        Observers', 'Management and Employees', 'Consultants, Technical and Clinical Advisors',
+        'Advisory Board', 'Former Members' (if any), 'Organization Chart', 'Compensation and
+        Agreements' (a table built from the offer letters, employment and consulting agreements and
+        the option grant records: person | title | salary or fees | equity/options per offer letter |
+        options actually granted (board consent / cap table) | vesting | signed agreement in data room? |
+        signed invention-assignment (CIIAA)? -- flag every mismatch between an offer letter and the
+        grant actually made, e.g. 100,000 promised vs 110,000 granted), 'Invention Assignment'
+        (whether the FOUNDERS and the CEO, not only employees and consultants, have signed
+        invention-assignment/CIIAA agreements, with dates), and 'Planned Hires in the Financial Model'
+        (table: role | timing | cost | note). Add an H3 'Conflicts of Interest' that cross-checks
+        people across documents: clinical investigators and pilot sites, advisors (current and
+        former), noteholders, directors and observers -- e.g. a study investigator who is or was an
+        advisory board member, or an advisor who holds notes -- and how each is disclosed or managed.
+        State what background checks were or were not done.
+  competition:
+    trends:
+      guidance: "Trends affecting the market (regulation, reimbursement, consolidation, technology), cited."
+  competition_supp:
+    part_d:
+      guidance: "Where competitors are ahead (scale, clearance, funding, distribution, menu, data)."
+  exit_summary:
+    key_facts:
+      guidance: >-
+        Table or bullets of the facts that drive exit value (stage, clearance timing, revenue,
+        capital needed, cap structure, IP).
+  regulatory:
+    _intro:
+      extra: ""
+    background:
+      title: Project Background
+      guidance: "How the product program got here (pivots, prior programs, funding of the program)."
+    product:
+      title: Product Description
+      guidance: >-
+        H3 'Finished Product Description' (exactly as the latest documents describe it) and H3
+        'Proposed Intended Use' (the intended-use / indications statement, user, setting).
+    path:
+      title: Regulatory Path
+      guidance: >-
+        Classification, pathway (e.g. 510(k), De Novo, PMA, CLIA waiver, CE), predicates, and the
+        agency interactions to date (pre-subs and what the agency said).
+    strategy:
+      title: Regulatory Strategy
+      guidance: "The sequencing and the Team's assessment of risk in the strategy."
+    completed:
+      title: Completed Activities
+      guidance: >-
+        Table of completed regulatory/development activities with dates and evidence (incl. design
+        freeze, verification/validation, submissions).
+    qms:
+      title: Quality Management System
+      guidance: "QMS status (ISO 13485/21 CFR 820 or equivalent), SOPs, design controls, gaps."
+    clinical:
+      title: Clinical Studies and IRB
+      guidance: >-
+        Each planned/ongoing study: design, n, sites, IRB approval and date, endpoints, timing, and the
+        investigators -- noting any investigator or site with a past or present relationship with the
+        Company (advisor, shareholder, noteholder), and how the conflict is managed.
+    timeline:
+      title: Project Timeline
+      guidance: >-
+        Table of the project plan from now to clearance/launch: milestone | target date | status |
+        dependency, from the company's own plan, with the Team's view of slippage risk.
+    conclusion:
+      title: Conclusion/Summary
+      guidance: "H3 'Regulatory' and H3 'Project Plan' conclusions."
+
+# Added after the general calibration rules.
+calibration: |
+  - **Stage examples for devices and diagnostics.** A device that has not been cleared cannot take purchase orders. A company before design freeze buys reagents and components on purchase orders, not supply agreements. Freedom-to-operate opinions normally follow design freeze.
+  - **Billing route vs. product code.** Keep "no product-specific billing code or coverage policy yet" (a weakness to manage, often normal before launch) separate from "no billing route". Say there is no billing route only if the evidence shows none exists.
+
+# Required metrics added or replaced (same id replaces the base metric).
+metrics:
+  commercial:
+    - {id: universe, label: "Customer universe (sites/units and end users) with the source and date", ledger: "market size|customers|sites|patients|users|tam|sam|som", headline: true}
+    - {id: billing, label: "Billing or reimbursement route, with code and rate", ledger: "cpt|reimbursement|billing|payment rate|coverage"}
+  contracts:
+    - {id: agreements, label: "Material agreements by category (license, supply, services, clinical, grants) with status (executed / unsigned / expired)", ledger: "agreement|contract|license|purchase order|grant", headline: true}
+  scitech:
+    - {id: performance, label: "Key performance results with n and matrix (accuracy, precision, correlation)", ledger: "\\brecovery\\b|\\bcv\\b|\\blod\\b|correlation|sensitivity|specificity|accuracy|precision", headline: true}
+  regulatory:
+    - {id: pathway, label: "Regulatory pathway as currently planned (not superseded plans)", ledger: "pathway|510\\(k\\)|de novo|pma|clia|waiver|classification", headline: true}
+    - {id: presub, label: "Pre-submission meetings and their outcomes", ledger: "pre.sub|q.sub|meeting|feedback"}
+    - {id: timeline, label: "Timeline to submission and clearance", ledger: "submission|clearance|approval|timeline", headline: true}
+
+# Added to the web-research instructions, by topic.
+research:
+  competitors: >-
+    For each competitor also give the specimen or sample type, the setting (lab, point of care,
+    home), time to result, and FDA/CE regulatory status.
+  exits: >-
+    Include acquisitions of point-of-care, diagnostics and medical-device companies, and exit paths
+    before and after regulatory clearance.
+  market: >-
+    Also find the reimbursement codes (CPT/HCPCS) and payment rates, payer coverage, and precedent
+    FDA clearances for similar products.
