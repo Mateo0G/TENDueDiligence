@@ -29,7 +29,7 @@ EvidenceTag = Literal[
     "ip",               # patents, applications, assignments, licenses, FTO
     "science_tech",     # technical docs, test data, product specs, development plan
     "manufacturing",    # suppliers, CMOs, BOM, COGS, supply chain
-    "regulatory",       # FDA/agency path, submissions, QMS, clinical studies, IRB, timeline
+    "regulatory",       # regulators, approvals/certifications, compliance, quality system, studies, timeline
     "competition",      # competitor lists/analyses, landscape
     "exit",             # exit strategy, comparable transactions, acquirer interest
 ]
@@ -187,9 +187,9 @@ class CardAgreement(BaseModel):
 
 
 class CardMetric(BaseModel):
-    metric: str = Field(description='e.g. "recovery", "CV", "LoD", "correlation r", "sensitivity"')
+    metric: str = Field(description='e.g. "accuracy", "precision", "yield", "failure rate", "correlation r"')
     value: str = Field(description="The value with units, by level if given")
-    matrix: str = Field(description='Specimen / matrix, e.g. "whole blood", "plasma"; "" if not stated')
+    matrix: str = Field(description='The sample, material or test condition the figure was measured on; "" if not stated')
     n: str = Field(description='Sample size / replicates as stated; "" if not stated')
 
 
@@ -224,7 +224,7 @@ class FactCard(BaseModel):
                                             "recordation, licenses, invention-assignment terms")
     people: list[CardPerson] = Field(description="Every person named, with role, prior employers, equity, comp")
     agreements: list[CardAgreement] = Field(description="Every agreement, engagement or order this document evidences")
-    performance_metrics: list[CardMetric] = Field(description="Analytical / clinical performance figures")
+    performance_metrics: list[CardMetric] = Field(description="Measured performance or test figures")
     ip_events: list[CardIPEvent] = Field(description="Patent filings, assignments, recordations, publications")
     page_refs: list[str] = Field(description='Pointers to the most important pages, e.g. "p. 4: capitalization table"')
     report_tags: list[EvidenceTag] = Field(description="Every report this document is evidence for -- usually 1-4")
