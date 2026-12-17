@@ -261,8 +261,9 @@ def run(job_id, company_name: str) -> dict:
             try:
                 rewrites.update(claude_client.rewrite_absence_units(
                     company_name, units[i:i + UNITS_PER_REWRITE], context=store[:40_000], purpose="verify_rewrite"))
-            except Exception as exc:
+            except Exception as exc:  # incl. the budget guard's refusal: record it, don't hide it
                 log.warning("rewrite batch failed: %s", exc)
+                errors.append(f"rewrite: {type(exc).__name__}: {str(exc)[:300]}")
         rows = {s["section_key"]: s for s in sections}
         for n, (key, e) in enumerate(edits.items()):
             new = rewrites.get(f"u{n}")
