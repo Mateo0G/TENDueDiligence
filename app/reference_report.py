@@ -45,17 +45,23 @@ def _compact(layout: list[str]) -> list[str]:
     return res
 
 
-def style_excerpt(style_h1: str, style_h2s: list[str]) -> str:
+def style_excerpt(style_h1: str, style_h2s: list[str], drop=None, titles: dict | None = None) -> str:
     """The layout of the given subsections in the Team's reports: structure
-    only, one line per block, in order."""
+    only, one line per block, in order. `drop` (a pattern) removes layout
+    lines that belong to an industry this company is not in -- the layout
+    reference comes from one company's report (app/industry_modules.py).
+    `titles` maps a reference sub-heading to this job's title for it."""
     report = _skeleton().get(style_h1, {})
     parts = []
     for h2 in dict.fromkeys(style_h2s):  # de-dupe, keep order
         sk = report.get(h2)
         if not sk or not sk.get("layout"):
             continue
-        label = "the report's opening" if h2 == "_intro" else f'"{h2}"'
-        parts.append(f"- {label}: " + "; ".join(_compact(sk["layout"])))
+        layout = [line for line in sk["layout"] if not (drop and drop.search(line))]
+        if not layout:
+            continue
+        label = "the report's opening" if h2 == "_intro" else f'"{(titles or {}).get(h2, h2)}"'
+        parts.append(f"- {label}: " + "; ".join(_compact(layout)).replace("{company}", "the company"))
     return "\n".join(parts)
 
 

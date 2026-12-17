@@ -112,3 +112,20 @@ def test_profile_falls_back_to_keywords(monkeypatch):
     monkeypatch.setattr(profile.claude_client, "company_profile", boom)
     assert [m["name"] for m in profile.build("Co", DEVICE_TEXT)["modules"]] == [MED]
     assert profile.build("Co", CANDY_TEXT)["modules"] == []
+
+
+def test_layout_reference_drops_lines_of_inactive_industries():
+    from app import reference_report
+    sk = reference_report._skeleton()
+    for h1, subs in sk.items():
+        if not isinstance(subs, dict):
+            continue
+        titles = {sub.style_h2: sub.title.format(company="X") for r in sections_spec.REPORTS
+                  if r.style_h1 == h1 for sub in r.subs if sub.key != "_intro"}
+        h2s = [h2 for h2 in subs if h2 == "_intro" or h2 in titles]   # the parts this outline uses
+        base = reference_report.style_excerpt(h1, h2s, industry_modules.inactive_terms(()), titles)
+        assert not _hits(base), (h1, _hits(base))
+        assert "{company}" not in base
+    med = reference_report.style_excerpt("Commercial and Marketing Report", ["Business and Revenue Models"],
+                                         industry_modules.inactive_terms((MED,)))
+    assert "Pricing and reimbursement" in med

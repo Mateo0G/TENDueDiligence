@@ -39,6 +39,14 @@ def active(job: dict | None) -> tuple[str, ...]:
     return tuple(n for n in catalog() if n in names)
 
 
+@functools.lru_cache(maxsize=16)
+def inactive_terms(modules: tuple[str, ...]) -> "re.Pattern | None":
+    """One pattern for the industry terms of every module that is OFF for
+    this job (prompt text using them is dropped), or None."""
+    terms = [t for n, c in catalog().items() if n not in modules for t in c.get("terms") or []]
+    return re.compile("|".join(f"(?:{t})" for t in terms), re.I) if terms else None
+
+
 def apply_outline(reports, modules: tuple[str, ...]):
     """`reports` with each active module's title/guidance replacements."""
     from app.sections_spec import INTRO, _intro

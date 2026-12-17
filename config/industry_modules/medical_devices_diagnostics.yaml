@@ -21,6 +21,12 @@ keywords: [medical device, "510(k)", de novo, premarket, in vitro diagnostic, in
 min_hits: 4
 confirm_hits: 2
 
+# Terms that belong to this industry only: lines of the layout reference
+# (reference/style_skeleton.json) that use them are dropped from prompts
+# when this module is off.
+terms: ['\bpatients?\b', 'reimburs', 'clinical', '\bfda\b', '510\(k\)', '\bclia\b', '\birb\b', '\bcpt\b',
+        '\bpayers?\b', 'specimen', 'diagnostic', '\bassays?\b']
+
 # Subsections replaced for this industry: title and/or guidance (the
 # opening "_intro" takes `extra`, the text added after its callout rule).
 outline:

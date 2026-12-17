@@ -374,7 +374,10 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
     reports = reports_for(modules)
     report = reports[spec.report]
     title = report.title.format(company=company_name)
-    excerpt = style_excerpt(report.style_h1, [report.sub(s).style_h2 for s in spec.subs])
+    excerpt = style_excerpt(report.style_h1, [report.sub(s).style_h2 for s in spec.subs],
+                            industry_modules.inactive_terms(modules),
+                            {report.sub(s).style_h2: report.sub(s).title.format(company=company_name)
+                             for s in spec.subs if s != INTRO})
     lines = [
         "### Layout of these parts in the Team's reports (structure only -- the content must be this company's own)",
         excerpt or "(no layout reference for this part)",
