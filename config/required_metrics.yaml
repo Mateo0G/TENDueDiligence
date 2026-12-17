@@ -30,16 +30,16 @@ commercial:
 
 hr:
   - {id: headcount, label: "Headcount (full-time, part-time, contractors)", ledger: "headcount|employees|full.time", headline: true}
-  - {id: leadership, label: "Leadership and key hires, each with the supporting document (offer letter, agreement)", ledger: "salary|title|offer|hire"}
-  - {id: board, label: "Board members, observers and conditional seats (with who holds each right)", ledger: "board|observer|director|designat", headline: true}
+  - {id: leadership, label: "Leadership and key hires, each with the supporting document (offer letter, agreement)", ledger: "\\bsalary\\b|\\btitle\\b|offer letter|\\boffer\\b|\\bhired?\\b|\\bhiring\\b"}
+  - {id: board, label: "Board members, observers and conditional seats (with who holds each right)", ledger: "\\bboard (seat|member|composition)|observer|\\bdirectors?\\b|board designat|designee", headline: true}
   - {id: insiders, label: "Insider investors (team, board, advisors who invested) and amounts", ledger: "invest|noteholder|purchase"}
   - {id: departures, label: "Departures and their terms (separation, equity treatment)", ledger: "separation|departure|resign|terminat"}
   - {id: hr_open, label: "Open HR items (missing agreements, background checks)", ledger: "background check|invention assignment|ciiaa|non.compete"}
 
 ip:
-  - {id: filings, label: "Every filing: number, type (provisional, non-provisional, PCT), filing date", ledger: "application|patent|filing|pct|provisional", headline: true}
+  - {id: filings, label: "Every filing: number, type (provisional, non-provisional, PCT), filing date", ledger: "patent application|\\bpatent\\b|\\bpct\\b|provisional application|\\bprovisional\\b", headline: true}
   - {id: priority, label: "The priority filing and its date", ledger: "priority"}
-  - {id: families, label: "Families and how filings relate", ledger: "family|continuation|claims priority"}
+  - {id: families, label: "Families and how filings relate", ledger: "patent family|\\bfamily\\b|continuation(-in-part)? application|claims priority"}
   - {id: deadlines, label: "Conversion and national-phase deadlines", ledger: "deadline|national phase|conversion|30.month"}
   - {id: assignments, label: "Assignment chain with recordation dates (reel/frame)", ledger: "assign|recordation|reel"}
   - {id: fto, label: "Freedom-to-operate status", ledger: "freedom to operate|fto"}
@@ -47,7 +47,7 @@ ip:
 
 corp_legal:
   - {id: charter, label: "Current charter (version, filing date, certified copy) and authorized shares by class", ledger: "charter|certificate of incorporation|authorized shares|restated"}
-  - {id: cap_table, label: "Cap table: outstanding and fully diluted by class, plan pool, top holders", ledger: "outstanding|fully diluted|pool|holder", headline: true}
+  - {id: cap_table, label: "Cap table: outstanding and fully diluted by class, plan pool, top holders", ledger: "shares outstanding|outstanding shares|fully diluted|option pool|plan pool|\\bpool\\b|\\bholders?\\b", headline: true}
   - {id: financings, label: "Financings and filings (instruments, dates, amounts, Form D)", ledger: "note|safe|preferred|form d|financing"}
   - {id: counsel, label: "Counsel confirmations and opinions", ledger: "counsel|opinion|good standing"}
   - {id: closing_items, label: "Open closing items", ledger: "closing|condition|outstanding item"}
@@ -56,7 +56,7 @@ contracts:
   - {id: agreements, label: "Material agreements by category (license, supply, services, clinical, grants) with status (executed / unsigned / expired)", ledger: "agreement|contract|license|purchase order|grant", headline: true}
 
 scitech:
-  - {id: performance, label: "Key performance results with n and matrix (accuracy, precision, correlation)", ledger: "recovery|cv|lod|correlation|sensitivity|specificity|accuracy|precision", headline: true}
+  - {id: performance, label: "Key performance results with n and matrix (accuracy, precision, correlation)", ledger: "\\brecovery\\b|\\bcv\\b|\\blod\\b|correlation|sensitivity|specificity|accuracy|precision", headline: true}
   - {id: data_maturity, label: "Data maturity: what has been tested on which build, and what remains", ledger: "verification|validation|study|prototype|design freeze"}
 
 regulatory:
@@ -70,4 +70,4 @@ competition:
 exit_report:
   - {id: comparables, label: "Comparable exits with dates and values", ledger: "acquisition|acquired|exit|valuation multiple"}
   - {id: acquirers, label: "Likely acquirers and their fit", ledger: "acquirer|strategic"}
-  - {id: returns, label: "Return scenarios for this round's investors", ledger: "moic|return|multiple"}
+  - {id: returns, label: "Return scenarios for this round's investors", ledger: "\\bmoic\\b|\\birr\\b|investor returns?|return multiple|(?<!tax )\\breturns? (on|to) (investment|investors)|exit multiple"}

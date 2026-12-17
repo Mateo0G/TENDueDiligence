@@ -15,8 +15,9 @@ Missing facts are added by rewriting the single best-matching paragraph;
 inconsistent sentences and forbidden phrases are rewritten in place --
 never whole sections -- in small drafting-model batches. Every finding and
 correction goes to verification_log.json (GET /jobs/{id}/verification-log).
-The budget guard (app/usage.py) skips the rewrites if the job's spend is
-already past the soft limit.
+The rewrites are core verification, not optional work: they run past the
+soft limit, and each call is still held to the hard limit (app/usage.py).
+Required-metric pre-fills are logged as gaps but never drive a rewrite.
 """
 import json
 import logging
@@ -107,22 +108,38 @@ def required_facts(job: dict) -> list[dict]:
            for w in re.findall(r"[a-z0-9]{3,}", n.lower()) if w not in ("inc", "llc", "corp", "the", "health")}
     for a in (r.get("agreements") or [])[:40]:
         cp = (a.get("counterparty") or "").split(",")[0].strip()
-        if len(cp) > 3 and not any(t in cp.lower() for t in own):
+        executed = str(a.get("executed") or "").lower() in ("yes", "true", "executed", "signed")
+        plain = len(cp.split()) <= 5 and not re.search(r"[()\d;]", cp)
+        if executed and plain and len(cp) > 3 and not any(t in cp.lower() for t in own):
             req.append({"report": "contracts", "token": cp, "fact":
                         f"{a.get('type')} with {a.get('counterparty')} ({a.get('date')}"
                         + (f", fee {a['fee']}" if a.get("fee") else "") + f", executed: {a.get('executed')})"})
     # Required metrics with a ledger-backed figure (config/required_metrics.yaml).
     led = sf.get("ledger")
+    # Logged as gaps only: a metric pre-fill is a pattern match over the
+    # ledger, too loose to rewrite the report from.
     for rep in list(required_metrics.load()) + ["executive_summary"]:
-        req += required_metrics.check_items(rep, led)
+        req += [{**i, "log_only": True} for i in required_metrics.check_items(rep, led)]
     return req
+
+
+_ID_SEP = re.compile(r"(?<=\d)[/,\- .](?=\d)")
+
+
+def _present(token: str, text: str) -> bool:
+    """Filing/award/registration numbers match on their digits whatever the
+    separators ("12/345,678" = "12345678"); other tokens as before."""
+    digits = re.sub(r"\D", "", token)
+    if len(digits) >= 6 and len(digits) >= len(re.sub(r"\s", "", token)) - 4:
+        return re.search(rf"(?<!\d){digits}(?!\d)", _ID_SEP.sub("", text)) is not None
+    return _norm(token) in _norm(text)
 
 
 def missing_facts(texts: dict[str, str], req: list[dict]) -> list[dict]:
     out = []
     for r in req:
         text = texts.get(r["report"], "")
-        if text and _norm(r["token"]) not in _norm(text):
+        if text and not _present(r["token"], text):
             out.append(r)
     return out
 
@@ -224,7 +241,7 @@ def run(job_id, company_name: str) -> dict:
         e["fixes"].append(f"Remove the wording \"{p['issue']}\": give the best-supported figure from the fact "
                           f"store, marked (unverified) if needed, or a specific follow-up item instead.")
     by_report: dict[str, list[dict]] = {}
-    for m in missing:
+    for m in (m for m in missing if not m.get("log_only")):
         by_report.setdefault(m["report"], []).append(m)
     for report, ms in by_report.items():
         target = _best_paragraph(sections, report, " ".join(m["fact"] for m in ms))
@@ -232,7 +249,7 @@ def run(job_id, company_name: str) -> dict:
             e = edits.setdefault((target[0], target[1]), {"unit": target[2], "fixes": []})
             e["fixes"] += [f"Add this fact (exact figures): {m['fact']}" for m in ms[:12]]
 
-    skipped = usage.over_soft_limit(job_id)
+    skipped = False  # rewrites are core verification; each call is still held to the hard limit
     patched = 0
     rewrites_done: dict[tuple, bool] = {}
     if edits and not skipped:
