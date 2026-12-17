@@ -12,7 +12,7 @@ it -- see app/evidence.py for what each drafting call sees.
 import logging
 import re
 
-from app import evidence, repo, required_metrics, rosters, summary_sources
+from app import evidence, industry_modules, repo, required_metrics, rosters, summary_sources
 from app.reference_report import reference_words, style_excerpt
 from app.sections_spec import (
     INTRO,
@@ -20,6 +20,7 @@ from app.sections_spec import (
     SECTION_SPECS,
     SPEC_BY_TASK_KEY,
     SectionSpec,
+    reports_for,
     section_defs,
     section_key,
 )
@@ -337,7 +338,7 @@ _TAG_LABELS = {
 _REQUIRED_FACT_REPORTS = {
     "financial": "shares outstanding and fully diluted, the note conversion price and its discount to the "
                  "preferred prices, the next round's implied price per share and step-up, every scenario's "
-                 "revenue, EBITDA and additional capital, and the grant award amounts by year",
+                 "revenue, EBITDA and additional capital, and any grant award amounts by year",
     "corp_legal": "shares outstanding and fully diluted by class, the equity plan pool, the top holders' "
                   "percentages (founder of outstanding and of fully diluted), the conversion price and its "
                   "discount to the preferred prices",
@@ -347,10 +348,15 @@ _REQUIRED_FACT_REPORTS = {
 }
 
 
-def _sibling_parts(spec: SectionSpec, company_name: str) -> list[str]:
+def job_modules(job_id) -> tuple[str, ...]:
+    """The job's active industry modules (app/profile.py)."""
+    return industry_modules.active(repo.get_job(job_id))
+
+
+def _sibling_parts(spec: SectionSpec, company_name: str, reports=REPORT_BY_KEY) -> list[str]:
     """The other parts of the same report, drafted in parallel by other
     calls -- so this call knows what not to repeat."""
-    report = REPORT_BY_KEY[spec.report]
+    report = reports[spec.report]
     out = []
     for other in SECTION_SPECS:
         if other.report != spec.report or other.task_key == spec.task_key:
@@ -363,7 +369,10 @@ def _sibling_parts(spec: SectionSpec, company_name: str) -> list[str]:
 
 
 def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str:
-    report = REPORT_BY_KEY[spec.report]
+    job = repo.get_job(job_id) or {}
+    modules = industry_modules.active(job)
+    reports = reports_for(modules)
+    report = reports[spec.report]
     title = report.title.format(company=company_name)
     excerpt = style_excerpt(report.style_h1, [report.sub(s).style_h2 for s in spec.subs])
     lines = [
@@ -394,17 +403,19 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
         lines.append('Set `basis_of_preparation` to "".')
     if spec.instruction:
         lines += ["", spec.instruction.format(company=company_name)]
-    siblings = _sibling_parts(spec, company_name)
+    siblings = _sibling_parts(spec, company_name, reports)
     if siblings:
         lines += ["", "Other parts of this same report are being written separately -- do not repeat their "
                       "content (refer to them by name if useful):"] + [f"- {s}" for s in siblings]
-    job = repo.get_job(job_id) or {}
     roster = rosters.render(job.get("rosters"), spec.report)
     if roster:
         lines += ["", roster]
-    metrics = required_metrics.render(spec.report, (job.get("structured_facts") or {}).get("ledger"))
+    metrics = required_metrics.render(spec.report, (job.get("structured_facts") or {}).get("ledger"), modules)
     if metrics:
         lines += ["", metrics]
+    calibration = industry_modules.calibration(modules)
+    if calibration:
+        lines += ["", calibration]
     if spec.report == "executive_summary":
         facts = summary_sources.render_headline_facts(summary_sources.headline_facts(job))
         lines += ["", facts, "", summary_sources.INSTRUCTION] if facts else ["", summary_sources.INSTRUCTION]
@@ -541,8 +552,9 @@ def persist_drafting_output(job_id: str, company_name: str, spec: SectionSpec, o
     if missing and not final_attempt:
         raise RuntimeError(f"drafting output is missing sections {missing}; retrying")
 
-    defs = {d.section_key: d for d in section_defs(company_name)}
-    report = REPORT_BY_KEY[spec.report]
+    modules = job_modules(job_id)
+    defs = {d.section_key: d for d in section_defs(company_name, modules)}
+    report = reports_for(modules)[spec.report]
     persisted = []
     for key in spec.section_keys:
         d = defs[key]
@@ -582,8 +594,9 @@ def persist_failed_draft(job_id: str, company_name: str, spec: SectionSpec, erro
     for each of its sections (keeping any that were already drafted) and
     let the task complete, so the summaries, compile and the rest of the
     pipeline still run. The placeholder says how to fix it."""
-    defs = {d.section_key: d for d in section_defs(company_name)}
-    report = REPORT_BY_KEY[spec.report]
+    modules = job_modules(job_id)
+    defs = {d.section_key: d for d in section_defs(company_name, modules)}
+    report = reports_for(modules)[spec.report]
     for key in spec.section_keys:
         if repo.get_report_section(job_id, key) is not None:
             continue

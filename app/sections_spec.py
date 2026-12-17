@@ -15,6 +15,7 @@ depending on earlier ones so the report reads as one piece.
 Keys and titles are fixed here, never taken from the model, so compile,
 ordering, and the docx's TOC are deterministic.
 """
+import functools
 from dataclasses import dataclass
 
 INTRO = "_intro"
@@ -65,7 +66,7 @@ REPORTS: tuple[Report, ...] = (
             "list, with their dates): what each one adds, and which earlier open items it closes. No heading "
             "and no callout."),
         Sub("sales", "Sales and Marketing", "Sales and Marketing",
-            "Customers and channel, pricing and reimbursement/payment, the revenue forecast and its key "
+            "Customers and channel, pricing and how customers pay, the revenue forecast and its key "
             "driver, market size, and the Team's view of how credible the commercial plan is."),
         Sub("financial", "Financial", "Financial",
             "Historical revenue/losses and balance sheet position, cash and runway, the current round "
@@ -95,21 +96,21 @@ REPORTS: tuple[Report, ...] = (
         Sub("sales", "Sales and Customer Acquisition", "Sales and Customer Acquisition",
             "Target customer and how concentrated the market is, the sales motion (direct team sizing by "
             "year, distributors/partners and when each channel opens), pre-launch customer building "
-            "(pilots, studies, research sales), and what gates commercial revenue. Include an H3 "
+            "(pilots, trials, early sales), and what gates commercial revenue. Include an H3 "
             "'Customer letters' (or 'Customer evidence') with a table of EVERY letter/LOI/MOU/customer "
             "document in the dataroom: Organization | Document and date | Setting | What the document "
             "actually states (binding or not, what is committed). Name distribution LOIs explicitly."),
         Sub("models", "Business and Revenue Models", "Business and Revenue Models",
-            "Pricing (per unit, per test, subscription, hardware), who pays and how (reimbursement codes, "
-            "payer coverage, budgets), unit economics/gross margin, and the revenue forecast: a table of "
+            "Pricing (per unit, per use, subscription, hardware), who pays and how (direct purchase, channel "
+            "and retail margins, contracts, budgets), unit economics/gross margin, and the revenue forecast: a table of "
             "revenue by year and by line/channel exactly as in the financial model (e.g. the 5-8 year "
             "plan through its final year), the penetration/volume assumptions behind it, and the model's "
-            "downside scenarios if any. Add H3s as needed (e.g. 'Pricing and reimbursement', 'Revenue "
+            "downside scenarios if any. Add H3s as needed (e.g. 'Pricing', 'Revenue "
             "forecast', 'Customer economics') and test any retention/ROI claims made to customers."),
         Sub("marketing", "Marketing Plan", "Marketing Plan",
-            "Marketing activities, budget by year, conferences/KOLs/publications, positioning, and "
+            "Marketing activities, budget by year, conferences/trade shows/influencers/publications, positioning, and "
             "whether the plan matches the sales model."),
-        Sub("customer_input", "Provider Survey and Customer Input", "Provider Survey and Customer Input",
+        Sub("customer_input", "Customer Survey and Input", "Provider Survey and Customer Input",
             "Any survey, interviews, pilot feedback, or customer data: sample, method, results, and how "
             "much weight it can bear. If none exists, say so and state what should be obtained."),
         Sub("market_size", "Market Size Analysis", "Market Size Analysis",
@@ -165,10 +166,11 @@ REPORTS: tuple[Report, ...] = (
            "Technical, Manufacturing and Supply Chain Sections of the Due Diligence Report", "Science and Technology Report", 4, (
         _intro(),
         Sub("technical", "Technical Report", "Technical Report",
-            "H3 'Technical Summary'; H3 'How the Technology Works' -- describe the product, sample/input, "
-            "and mechanism EXACTLY as the most recent technical documents do (do not paraphrase the "
-            "specimen type, measurement principle, or form factor into something else); H3 'Development "
-            "Timeline' (table of milestones, done vs. planned, incl. design freeze/verification); H3 "
+            "H3 'Technical Summary'; H3 'How the Technology Works' -- describe the product, its inputs or "
+            "materials, and how it works EXACTLY as the most recent technical documents do (do not paraphrase "
+            "the materials, operating principle, or form factor into something else); H3 'Development "
+            "Timeline' (table of milestones, done vs. planned, incl. design freeze, testing and "
+            "certification); H3 "
             "'Performance Data to Date' (every study/test result with n, metrics and conditions); H3 "
             "'Requirements Versus Evidence' (table: requirement | target | evidence to date | status). "
             "Include a level-4 label 'Details Provided by {company}' before company-supplied claims."),
@@ -191,7 +193,7 @@ REPORTS: tuple[Report, ...] = (
     Report("hr", "HR Report & Background Check Confirmation", "Management Team Section of the Due Diligence Report",
            "HR Report & Background Check Confirmation", 5, (
         _intro("After the callout, cover the roster with level-3 headings: 'Board of Directors and Board "
-               "Observers', 'Management and Employees', 'Consultants, Technical and Clinical Advisors', "
+               "Observers', 'Management and Employees', 'Consultants and Technical Advisors', "
                "'Advisory Board', 'Former Members' (if any), 'Organization Chart', 'Compensation and "
                "Agreements' (a table built from the offer letters, employment and consulting agreements and "
                "the option grant records: person | title | salary or fees | equity/options per offer letter | "
@@ -201,9 +203,9 @@ REPORTS: tuple[Report, ...] = (
                "(whether the FOUNDERS and the CEO, not only employees and consultants, have signed "
                "invention-assignment/CIIAA agreements, with dates), and "
                "'Planned Hires in the Financial Model' (table: role | timing | cost | note). Add an H3 "
-               "'Conflicts of Interest' that cross-checks people across documents: clinical investigators "
-               "and pilot sites, advisors (current and former), noteholders, directors and observers -- e.g. "
-               "a study investigator who is or was an advisory board member, or an advisor who holds notes -- "
+               "'Conflicts of Interest' that cross-checks people across documents: pilot, study or "
+               "launch partners, advisors (current and former), noteholders, directors and observers -- e.g. "
+               "a pilot partner who is or was an advisory board member, or an advisor who holds notes -- "
                "and how each is disclosed or managed. State what background checks were or were not done."),
         Sub("mgmt_bios", "Management Team Biographies", "Management Team Biographies",
             "One H3 per member of management (name, title), each a substantive biography from the "
@@ -272,7 +274,7 @@ REPORTS: tuple[Report, ...] = (
         Sub("threat", "Threat Assessment", "Threat Assessment",
             "Table: competitor | threat level | why | outlook."),
         Sub("trends", "Industry Trends", "Industry Trends",
-            "Trends affecting the market (regulation, reimbursement, consolidation, technology), cited."),
+            "Trends affecting the market (regulation, pricing and channels, consolidation, technology), cited."),
         Sub("opps_threats", "Opportunities and Threats", "Opportunities and Threats",
             "Bulleted opportunities and threats arising from the landscape."),
         Sub("strategic", "Strategic Implications", "Strategic Implications",
@@ -293,7 +295,7 @@ REPORTS: tuple[Report, ...] = (
             "H3 'Items in the report that need verification' and H3 'Omitted content that affects the "
             "analysis' -- an honest audit of the company's own competitive claims and materials."),
         Sub("part_d", "Part D. Deficiencies of {company} Relative to Competitors", "Part D. Deficiencies of {company} Relative to Competitors",
-            "Where competitors are ahead (scale, clearance, funding, distribution, menu, data)."),
+            "Where competitors are ahead (scale, approvals or certifications, funding, distribution, product range, data)."),
         Sub("next_steps", "Recommended Next Steps", "Recommended Next Steps",
             "Numbered list of competitive diligence and strategy actions. Do not recommend checking facts the "
             "evidence already answers (e.g. whether team members worked at a competitor -- state it)."),
@@ -303,7 +305,7 @@ REPORTS: tuple[Report, ...] = (
            "Executive Summary of Exit Strategy Findings", 10, (
         _intro(),
         Sub("key_facts", "Key Facts Relevant to Exit", "Key Facts Relevant to Exit",
-            "Table or bullets of the facts that drive exit value (stage, clearance timing, revenue, "
+            "Table or bullets of the facts that drive exit value (stage, timing of key approvals or launch, revenue, "
             "capital needed, cap structure, IP)."),
         Sub("findings", "Key Findings", "Key Findings", "Numbered key findings of the exit analysis."),
         Sub("reasons", "Reasons to Invest (Exit Perspective)", "Reasons to Invest (Exit Perspective)",
@@ -369,33 +371,40 @@ REPORTS: tuple[Report, ...] = (
     )),
     Report("regulatory", "Regulatory and Project Plan Report", "Regulatory Section of the Due Diligence Report",
            "Regulatory and Project Plan Report", 15, (
-        _intro("If the business is not regulated by a product-approval agency, say so plainly and use "
-               "this report for licensing, compliance, data-privacy and certification requirements "
-               "instead, keeping the same subsection structure."),
-        Sub("background", "Project Background", "Project Background",
-            "How the product program got here (pivots, prior programs, funding of the program)."),
-        Sub("product", "Product Description", "Product Description",
-            "H3 'Finished Product Description' (exactly as the latest documents describe it) and H3 "
-            "'Proposed Intended Use' (the intended-use / indications statement, user, setting)."),
-        Sub("path", "Regulatory Path", "Regulatory Path",
-            "Classification, pathway (e.g. 510(k), De Novo, PMA, CLIA waiver, CE), predicates, and the "
-            "agency interactions to date (pre-subs and what the agency said)."),
-        Sub("strategy", "Regulatory Strategy", "Regulatory Strategy",
-            "The sequencing and the Team's assessment of risk in the strategy."),
-        Sub("completed", "Completed Activities", "Completed Activities",
-            "Table of completed regulatory/development activities with dates and evidence (incl. design "
-            "freeze, verification/validation, submissions)."),
-        Sub("qms", "Quality Management System", "Quality Management System",
-            "QMS status (ISO 13485/21 CFR 820 or equivalent), SOPs, design controls, gaps."),
-        Sub("clinical", "Clinical Studies and IRB", "Clinical Studies and IRB",
-            "Each planned/ongoing study: design, n, sites, IRB approval and date, endpoints, timing, and the "
-            "investigators -- noting any investigator or site with a past or present relationship with the "
-            "Company (advisor, shareholder, noteholder), and how the conflict is managed."),
-        Sub("timeline", "Project Timeline", "Project Timeline",
-            "Table of the project plan from now to clearance/launch: milestone | target date | status | "
-            "dependency, from the company's own plan, with the Team's view of slippage risk."),
+        _intro("Name the regulators and rules that actually apply to this company's products, operations and "
+               "markets, from its own documents. If little regulation applies, say so plainly and keep each "
+               "subsection short rather than inventing requirements."),
+        Sub("background", "Regulatory Environment Overview", "Project Background",
+            "Which regulators, laws and standards apply to the company's products, operations and sales "
+            "channels in each market it sells in, and how the company is organized to comply."),
+        Sub("product", "Product Safety, Certification and Approvals", "Product Description",
+            "H3 'Product Description' (exactly as the latest documents describe it), then the safety rules, "
+            "standards, testing and certifications or approvals the products need, which are done (with "
+            "dates and evidence) and which are outstanding."),
+        Sub("path", "Manufacturing and Quality Compliance", "Regulatory Path",
+            "Rules and standards for how the products are made, stored and shipped (facility registrations, "
+            "quality systems, supplier and contract-manufacturer compliance, inspections and audits), with "
+            "the evidence in the data room and the gaps."),
+        Sub("strategy", "Consumer Protection, Labeling and Warranty", "Regulatory Strategy",
+            "Labeling and advertising-claims rules, product warranties and returns, recalls and product "
+            "liability exposure and insurance, and consumer-protection obligations."),
+        Sub("completed", "Data Privacy and E-Commerce", "Completed Activities",
+            "Customer-data handling, privacy policies and the privacy laws that apply, online-sales and "
+            "payment rules, sales tax collection, and cybersecurity, with what the documents show."),
+        Sub("qms", "Licensing and Operating Compliance", "Quality Management System",
+            "Business licenses and permits, employment and contractor compliance, environmental, import/"
+            "export and trade rules that apply, and any filings, notices or disputes."),
+        Sub("clinical", "Regulatory Considerations for Expansion", "Clinical Studies and IRB",
+            "What the company's growth plan (new products, channels or countries) adds in regulatory "
+            "requirements, cost and time, with any studies, trials or tests the plan needs and their "
+            "status."),
+        Sub("timeline", "Regulatory Risks and Recommendations", "Project Timeline",
+            "Table: risk | requirement | status | severity | recommended action, including the "
+            "milestones in the company's own plan that depend on an approval or certification, with "
+            "target dates and the Team's view of slippage risk."),
         Sub("conclusion", "Conclusion/Summary", "Conclusion/Summary",
-            "H3 'Regulatory' and H3 'Project Plan' conclusions."),
+            "The Team's overall regulatory verdict: what is in order, what is outstanding, and what "
+            "must be done before closing."),
     )),
     Report("open_items", "Open Items and Documents Requested", "Consolidated Diligence Follow-Up", "Exit Strategy Recommendations", 16, (
         _intro("After the callout, a table consolidating EVERY open item raised anywhere in the report "
@@ -512,12 +521,26 @@ class SectionDef:
     sub: Sub
 
 
-def section_defs(company: str) -> list[SectionDef]:
+def reports_for(modules: tuple[str, ...] = ()) -> dict[str, Report]:
+    """The outline for a job: the industry-neutral base with the job's
+    active industry modules' replacements (app/industry_modules.py)."""
+    if not modules:
+        return REPORT_BY_KEY
+    return _reports_for(tuple(modules))
+
+
+@functools.lru_cache(maxsize=16)
+def _reports_for(modules: tuple[str, ...]) -> dict[str, Report]:
+    from app import industry_modules
+    return {r.key: r for r in industry_modules.apply_outline(REPORTS, modules)}
+
+
+def section_defs(company: str, modules: tuple[str, ...] = ()) -> list[SectionDef]:
     """Every row a complete report has, in order: each report's Heading 1
     row (its _intro, or an empty heading row if it has none), then its
     Heading 2 subsections."""
     defs = []
-    for r in sorted(REPORTS, key=lambda r: r.order):
+    for r in sorted(reports_for(modules).values(), key=lambda r: r.order):
         has_intro = any(s.key == INTRO for s in r.subs)
         if not has_intro:
             defs.append(SectionDef(r.key, r.title.format(company=company), 1, r.order * 100, r,
