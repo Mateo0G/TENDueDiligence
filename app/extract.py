@@ -42,6 +42,12 @@ def extract_text(filename: str, data: bytes, max_chars: int = MAX_CHARS_PER_FILE
             text = _extract_xlsx(data)
         elif lower.endswith(".pptx"):
             text = _extract_pptx(data)
+        elif lower.endswith((".doc", ".dot", ".ppt", ".pps", ".xls", ".rtf")):
+            from app import ingest
+            ext = ingest.extract_document(filename, data, ocr=False)
+            if not ext.pages:
+                return f"[could not extract text from {filename}: {ext.error}]"
+            text = "\n\n".join((f"[{p.label}]\n" if p.label else "") + p.text for p in ext.pages)
         elif lower.endswith(tuple(IMAGE_MEDIA_TYPES)):
             return f"[image file: {filename}]"
         else:

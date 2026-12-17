@@ -25,6 +25,8 @@ import logging
 import os
 import re
 import shutil
+
+from app import legacy_formats
 from dataclasses import dataclass, field
 
 log = logging.getLogger("ingest")
@@ -213,18 +215,19 @@ def _xlsx_pages(data: bytes) -> list[Page]:
     from app.extract import _cell_text
 
     wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    pages = []
-    for i, ws in enumerate(wb.worksheets, start=1):
-        rows = [[_cell_text(c) for c in row] for row in ws.iter_rows(values_only=True)]
-        rows = [r for r in rows if any(c.strip() for c in r)]
-        if rows:
-            width = max(len(r) for r in rows)
-            rows = [r + [""] * (width - len(r)) for r in rows]
-            keep = [j for j in range(width) if any(r[j].strip() for r in rows)]
-            rows = [[r[j] for j in keep] for r in rows]
-        text = "\n".join(" | ".join(r) for r in rows)
-        pages.append(Page(i, text, "native", label=f"Sheet: {ws.title}"))
-    return pages
+    return [_sheet_page(i, ws.title, [[_cell_text(c) for c in row] for row in ws.iter_rows(values_only=True)])
+            for i, ws in enumerate(wb.worksheets, start=1)]
+
+
+def _sheet_page(i: int, title: str, rows: list[list[str]]) -> Page:
+    """One sheet as a compact pipe table, empty rows and columns dropped."""
+    rows = [r for r in rows if any(c.strip() for c in r)]
+    if rows:
+        width = max(len(r) for r in rows)
+        rows = [r + [""] * (width - len(r)) for r in rows]
+        keep = [j for j in range(width) if any(r[j].strip() for r in rows)]
+        rows = [[r[j] for j in keep] for r in rows]
+    return Page(i, "\n".join(" | ".join(r) for r in rows), "native", label=f"Sheet: {title}")
 
 
 def _pptx_pages(data: bytes) -> list[Page]:
@@ -342,6 +345,23 @@ def extract_document(filename: str, data: bytes, ocr: bool | None = None) -> Ext
             return Extraction("text", pages, len(pages))
         if lower.endswith(IMAGE_EXTS):
             return Extraction("image", _image_pages(data, ocr), 1)
+        # Legacy Office and RTF (app/legacy_formats.py).
+        if lower.endswith((".doc", ".dot")):
+            text, exact = legacy_formats.doc_text(data)
+            pages = _chunk_pages(text)
+            return Extraction("doc", pages, len(pages),
+                              error="" if exact else "legacy .doc: structure not parsed; readable text recovered")
+        if lower.endswith((".ppt", ".pps")):
+            slides = legacy_formats.ppt_slides(data)
+            pages = [Page(i, t, "native", label=f"Slide {i}") for i, t in enumerate(slides, start=1)]
+            return Extraction("ppt", pages, len(pages))
+        if lower.endswith(".xls"):
+            pages = [_sheet_page(i, name, rows)
+                     for i, (name, rows) in enumerate(legacy_formats.xls_sheets(data), start=1)]
+            return Extraction("xls", pages, len(pages))
+        if lower.endswith(".rtf"):
+            pages = _chunk_pages(legacy_formats.rtf_text(data))
+            return Extraction("rtf", pages, len(pages))
     except Exception as exc:
         return Extraction("unsupported", [], 1, error=f"could not extract: {exc}"[:300])
     return Extraction("unsupported", [], 1, error=f"unsupported file type: {filename}")

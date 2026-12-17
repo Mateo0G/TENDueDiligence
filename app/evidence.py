@@ -328,7 +328,8 @@ def source_excerpts(job_id, tags: tuple[str, ...], budget: int) -> str:
     files, _ = unique_files(job_id)
     cands = [f for f in files if set((f.get("digest") or {}).get("tags") or []) & set(tags) and _importance(f) >= 4
              and not (f.get("digest") or {}).get("superseded_by")]
-    cands.sort(key=lambda f: (not f["original_filename"].lower().endswith((".xlsx", ".xlsm", ".csv")), -_importance(f)))
+    cands.sort(key=lambda f: (not f["original_filename"].lower().endswith((".xlsx", ".xlsm", ".xls", ".csv")),
+                              -_importance(f)))
     parts, used = [], 0
     for f in cands:
         remaining = budget - used
