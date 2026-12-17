@@ -26,7 +26,9 @@ ABSENCE = re.compile(
     r"could not (?:be )?(?:confirm|verif|locat|review)|\bunconfirmed\b|\bunverified\b|"
     r"\bno (?:executed|signed|countersigned|dated|copy of|filed)\b|does not contain|were not reviewed|"
     r"not (?:yet )?(?:executed|signed|dated)|\bnot found\b|no evidence of|(?:only|just) (?:a|the) (?:form|template|draft)\b|"
-    r"lacks? (?:a |any )?(?:signature|date|countersignature)|pending (?:execution|signature)",
+    r"lacks? (?:a |any )?(?:signature|date|countersignature)|pending (?:execution|signature)|"
+    r"signature (?:block |line |page )?(?:is |was |left )?blank|blank signature|"
+    r"not (?:be |been |clearly |fully |properly )+(?:executed|signed)|(?:copy|version|counterpart) (?:is |was )?unsigned",
     re.I,
 )
 MAX_CLAIMS = 200

@@ -9,7 +9,8 @@ def test_claim_phrases_detected():
     for s in ["The amendment is undated.", "The consent was not countersigned by the investor.",
               "The license is undocumented.", "Only a form of warrant was provided.",
               "The assignment has not been recorded.", "The offer letter lacks a signature.",
-              "The IRA is pending execution."]:
+              "The IRA is pending execution.", "One copy shows the signature line blank.",
+              "The notes may not be fully executed.", "The warrant counterpart is unsigned."]:
         assert absence.ABSENCE.search(s), s
     assert not absence.ABSENCE.search("The note carries 6% simple interest.")
 
