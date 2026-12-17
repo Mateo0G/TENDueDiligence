@@ -188,36 +188,66 @@ def render_register(reg: dict | None, max_people: int = 60) -> str:
     return "\n".join(lines)
 
 
+_DESCRIPTIVE = re.compile(r"\b(of|for|the|and|spouse|estate|trust|trustee|unknown|investor|holder)\b", re.I)
+_PARTICLE = {"de", "da", "van", "von", "der", "del", "la", "le", "di", "du"}
+
+
+def _personal_name(name: str) -> bool:
+    """A real person's name, not a description such as "Spouse of X" or
+    "Investor (unnamed)": 2-4 words, each capitalised (particles excepted)."""
+    words = re.findall(r"[^\s]+", (name or "").strip())
+    if not 2 <= len(words) <= 4 or _DESCRIPTIVE.search(name) or re.search(r"[()\d]", name):
+        return False
+    return all(w[0].isupper() or w.lower() in _PARTICLE for w in words)
+
+
 def role_conflicts(sentences: list[tuple[str, str]], reg: dict | None) -> list[dict]:
     """Sentences that put a board/observer/director word next to a person
     whom the documents show only signing for an entity, never in a
     governance role. sentences: (id, text). Deterministic; each hit becomes
-    a conditional fix for the rewrite call."""
+    a conditional fix for the rewrite call.
+
+    A person is found by full name, or by surname only when no other
+    register person shares it; the governance word must sit in the same
+    clause (within 60 characters, no sentence or semicolon break)."""
     if not reg:
         return []
+    people = [p for p in reg.get("people", []) if _personal_name(p.get("name", ""))]
+    surnames: dict[str, int] = {}
+    for p in people:
+        last = p["name"].split()[-1].lower()
+        surnames[last] = surnames.get(last, 0) + 1
     # Only people who sign for OUTSIDE entities (investors, counterparties):
     # the company's own officers may hold board seats the cards don't state.
-    signers = [p for p in reg.get("people", []) if not p.get("governance")
+    signers = [p for p in people if not p.get("governance")
                and any(not s.get("own") for s in p["signs_for"])
                and not any(s.get("own") for s in p["signs_for"])]
     out = []
     for sid, text in sentences:
         for p in signers:
             last = p["name"].split()[-1]
-            for m in re.finditer(rf"\b{re.escape(last)}\b", text):
-                window = text[max(0, m.start() - 120): m.end() + 120]
-                g = GOVERNANCE.search(window)
-                if g:
-                    s = next(x for x in p["signs_for"] if not x.get("own"))
-                    out.append({"id": sid, "person": p["name"], "word": g.group(0),
-                                "fix": f"If this sentence gives {p['name']} a {g.group(0)} role, correct it: the "
-                                       f"documents show {p['name']} signing for {s['entity']} ({s['source']}) and "
-                                       f"give no board, observer or director role; name the person the documents "
-                                       f"do give that role, or drop the name."})
+            pats = [re.escape(p["name"])]
+            if surnames.get(last.lower(), 0) == 1:
+                pats.append(rf"\b{re.escape(last)}\b")
+            hit = None
+            for m in re.finditer("|".join(pats), text):
+                lo, hi = max(0, m.start() - 60), m.end() + 60
+                window = text[lo:hi]
+                # Stay inside the clause that names the person.
+                left = re.split(r"[.;]\s", text[lo:m.start()])[-1]
+                right = re.split(r"[.;]\s", text[m.end():hi])[0]
+                g = GOVERNANCE.search(left + text[m.start():m.end()] + right)
+                if g and window:
+                    hit = g
                     break
-            else:
-                continue
-            break
+            if hit:
+                s = next(x for x in p["signs_for"] if not x.get("own"))
+                out.append({"id": sid, "person": p["name"], "word": hit.group(0),
+                            "fix": f"If this sentence gives {p['name']} a {hit.group(0)} role, correct it: the "
+                                   f"documents show {p['name']} signing for {s['entity']} ({s['source']}) and "
+                                   f"give no board, observer or director role; name the person the documents "
+                                   f"do give that role, or drop the name."})
+                break
     return out
 
 

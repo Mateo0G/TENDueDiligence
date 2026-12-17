@@ -55,3 +55,32 @@ def test_role_conflicts_flags_signer_called_observer(monkeypatch):
         ("s4", "The board is John Poe and two independent directors."),
     ], reg)
     assert [h["id"] for h in hits] == ["s1"] and hits[0]["person"] == "Jane Roe"
+
+
+def _signer(name, entity="Outside Fund LP"):
+    return {"name": name, "governance": [], "roles": [],
+            "signs_for": [{"entity": entity, "own": False, "source": "side_letter.pdf"}]}
+
+
+def test_role_conflicts_ignores_descriptive_names_and_shared_surnames():
+    reg = {"people": [
+        _signer("Spouse of Ann Vale"),            # a description, not a person
+        {"name": "Ann Vale", "governance": ["director"], "roles": [], "signs_for": []},
+        _signer("Lee Park"), _signer("Kim Park"),  # shared surname: full names only
+    ]}
+    hits = rosters.role_conflicts([
+        ("s1", "Ann Vale is the CEO and a director."),
+        ("s2", "The board comprises Vale and two independent directors."),
+        ("s3", "Park serves as a board observer."),
+        ("s4", "Kim Park serves as a board observer."),
+    ], reg)
+    assert [h["id"] for h in hits] == ["s4"]
+
+
+def test_role_conflicts_needs_governance_word_in_the_same_clause():
+    reg = {"people": [_signer("Raj Menon")]}
+    hits = rosters.role_conflicts([
+        ("s1", "Raj Menon received 20,000 options in 2022; separately, grants were made to new directors."),
+        ("s3", "Raj Menon attends meetings as an observer."),
+    ], reg)
+    assert [h["id"] for h in hits] == ["s3"]
