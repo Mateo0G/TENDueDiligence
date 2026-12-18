@@ -655,6 +655,8 @@ def redraft(job_id: str, req: RedraftRequest):
     if req.include_summaries:
         keys += [k for k in ("exit_summary", "open_items", "executive_summary") if k not in keys]
     keys.append("absence_check")
+    from app import batch_probe
+    batch_probe.clear(job_id)  # no shared batch from the last full run: redraft immediately
     return {"requeued": repo.requeue_tasks(job_id, keys), "task_keys": keys}
 
 

@@ -7,10 +7,12 @@ checks the batch and, once it has ended, persists the output. A request
 that failed, or a batch still running after BATCH_MAX_WAIT_SECONDS, is
 drafted immediately instead -- batching can delay a part, never lose it.
 
-Batches are staggered (app/batch_probe.py): a few probe parts go first, and
-the rest are batched only if the probes' answers read the prompt cache;
-otherwise they are drafted immediately (a batched cache miss costs more
-than an immediate call that hits).
+Batches are staggered (app/batch_probe.py): warm_cache sends a few probe
+parts as one batch and, when they read the prompt cache, every other
+independent part as one shared batch; each part's task collects its own
+answer from it. Otherwise the parts are drafted immediately (a batched
+cache miss costs more than an immediate call that hits). The summary parts
+that read other parts are batched one by one when the probes hit.
 
 A batched answer that is incomplete (stopped early, subsections missing)
 is replaced by an immediate draft in the same attempt: a retry would only
@@ -35,34 +37,32 @@ log = logging.getLogger("draft_section")
 
 def _batched_output(job_id, task_key: str, batch: dict, purpose: str, final_attempt: bool):
     """The batch's output once it has ended; defers while it runs; None
-    when it failed or took too long (draft immediately). Probe parts record
-    whether their answer read the prompt cache."""
+    when it failed or took too long (draft immediately)."""
     status = claude_client.batch_status(batch["id"])
     if status == "ended":
-        output, hit = claude_client.batch_drafting_output(batch["id"], purpose)
-        batch_probe.record(job_id, task_key, hit and output is not None)
+        if batch.get("custom_id"):  # a shared batch: never collect the same answer twice
+            batch_probe.drop_group(job_id, task_key)
+        output, _hit = claude_client.batch_drafting_output(batch["id"], purpose, batch.get("custom_id"))
         return output
     if time.time() - batch["submitted"] <= BATCH_MAX_WAIT_SECONDS and not final_attempt:
-        raise TaskDeferred(BATCH_POLL_SECONDS, reason=f"drafting batch {batch['id']} {status}")
+        raise TaskDeferred(BATCH_POLL_SECONDS, {"batch": batch}, reason=f"drafting batch {batch['id']} {status}")
     log.warning("drafting batch %s still %s; drafting immediately", batch["id"], status)
-    claude_client.cancel_batch(batch["id"])
-    batch_probe.record(job_id, task_key, False)
+    if batch.get("custom_id"):  # a shared batch: leave it to the other parts
+        batch_probe.drop_group(job_id, task_key)
+    else:
+        claude_client.cancel_batch(batch["id"])
     return None
 
 
-def _batch_or_wait(job_id, task_key: str, payload: dict) -> bool:
-    """True to submit this part as a batch, False to draft it immediately;
-    defers while the probes have not settled it."""
-    if batch_probe.is_probe(task_key):
-        return True
-    st = batch_probe.state(job_id)
-    if st != "unknown":
-        return st == "hit"
-    since = payload.get("probe_wait_since") or time.time()
-    if time.time() - since > batch_probe.MAX_WAIT_SECONDS:
-        return False
-    raise TaskDeferred(BATCH_POLL_SECONDS, {**payload, "probe_wait_since": since},
-                       reason="waiting for the batch cache probes")
+def _words(output) -> int:
+    """Words a drafting answer wrote (paragraphs, bullets, tables)."""
+    n = 0
+    for sec in getattr(output, "sections", None) or []:
+        for b in sec.blocks:
+            parts = [getattr(b, "text", "") or ""] + list(getattr(b, "items", None) or [])
+            parts += list(getattr(b, "headers", None) or []) + [c for r in getattr(b, "rows", None) or [] for c in r]
+            n += sum(len(p.split()) for p in parts)
+    return n
 
 
 @register("draft_section")
@@ -80,12 +80,17 @@ def run_draft_section(task: dict) -> dict:
     final_attempt = task["attempts"] + 1 >= repo.MAX_TASK_ATTEMPTS
     purpose = f"draft:{spec.task_key}"
     batch = payload.get("batch")
+    if batch is None and claude_client.DRAFT_BATCH:
+        batch = batch_probe.group(job_id, spec.task_key)
     try:
-        output = _batched_output(job_id, spec.task_key, batch, purpose, final_attempt) if batch else None
+        try:
+            output = _batched_output(job_id, spec.task_key, batch, purpose, final_attempt) if batch else None
+        except TaskDeferred as d:
+            raise TaskDeferred(d.seconds, {**payload, **d.payload}, reason=str(d)) from None
         from_batch = output is not None
         if output is None:
-            if (claude_client.DRAFT_BATCH and not batch and not final_attempt
-                    and _batch_or_wait(job_id, spec.task_key, payload)):
+            if (claude_client.DRAFT_BATCH and not batch and not final_attempt and spec.depends_on
+                    and batch_probe.state(job_id) == "hit"):
                 inputs = pipeline.build_drafting_inputs(job_id, company_name, spec)
                 batch_id = claude_client.submit_drafting_batch(spec, company_name, purpose=purpose, **inputs)
                 raise TaskDeferred(BATCH_POLL_SECONDS, {**payload, "batch": {"id": batch_id,
@@ -111,4 +116,10 @@ def run_draft_section(task: dict) -> dict:
             raise
         pipeline.persist_failed_draft(job_id, company_name, spec, str(exc), task["id"])
         return {"failed": True, "error": str(exc)[:300]}
-    return {"persisted_sections": persisted, "batch": (batch or {}).get("id")}
+    from app.pipeline import target_words, evidence_factor
+    try:
+        target = target_words(spec, evidence_factor(job_id, spec))
+    except Exception:
+        target = None
+    return {"persisted_sections": persisted, "batch": (batch or {}).get("id"), "words": _words(output),
+            "target_words": target}

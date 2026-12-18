@@ -124,10 +124,14 @@ def estimate_call(params: dict) -> float:
 
 
 def check_budget(purpose: str, params: dict) -> None:
+    check_budget_amount(purpose, estimate_call(params))
+
+
+def check_budget_amount(purpose: str, est: float) -> None:
     ctx = _current.get()
     if ctx is None or purpose.startswith("eval:"):
         return
-    spent, est = _job_spend(ctx[0]), estimate_call(params)
+    spent = _job_spend(ctx[0])
     if spent + est > HARD_LIMIT_USD:
         raise BudgetExceeded(f"{purpose} refused: job spend ${spent:.2f} + estimated ${est:.2f} would pass the "
                              f"${HARD_LIMIT_USD:.2f} per-report limit")

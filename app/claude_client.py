@@ -717,14 +717,36 @@ def submit_drafting_batch(spec, company_name: str, context: str, user_content: s
     return submit_batch([(spec.task_key, params)])
 
 
-def batch_drafting_output(batch_id: str, purpose: str):
-    """(parsed drafting output or None, whether the answer read the prompt
-    cache) for an ended one-request batch. None when the request errored,
-    expired, stopped early or did not parse (the caller then drafts
-    immediately). Usage is recorded at batch prices."""
+def submit_drafting_group(requests: list[tuple[str, dict]]) -> str:
+    """Several drafting requests (task_key, build_drafting_request kwargs)
+    as ONE batch, so they share the cached prefix. Refused when their
+    estimated batch cost would pass the per-report limit."""
+    est = sum(usage.estimate_call(p) for _, p in requests) * model_config.BATCH_DISCOUNT
+    usage.check_budget_amount("draft:batch_group", est)
+    return submit_batch(requests)
+
+
+def batch_cache_hits(batch_id: str) -> dict[str, bool]:
+    """custom_id -> whether that answer read the prompt cache, for an
+    ended batch. Records no usage (each part's task records its own)."""
+    out = {}
     for item in _client().messages.batches.results(batch_id):
+        msg = item.result.message if item.result.type == "succeeded" else None
+        out[item.custom_id] = bool(msg is not None and (getattr(msg.usage, "cache_read_input_tokens", 0) or 0) > 0)
+    return out
+
+
+def batch_drafting_output(batch_id: str, purpose: str, custom_id: str | None = None):
+    """(parsed drafting output or None, whether the answer read the prompt
+    cache) for one request of an ended batch (`custom_id`, or the only
+    one). None when the request errored, expired, stopped early or did not
+    parse (the caller then drafts immediately). Usage is recorded at batch
+    prices."""
+    for item in _client().messages.batches.results(batch_id):
+        if custom_id is not None and item.custom_id != custom_id:
+            continue
         if item.result.type != "succeeded":
-            log.warning("drafting batch %s: request %s", batch_id, item.result.type)
+            log.warning("drafting batch %s: request %s %s", batch_id, item.custom_id, item.result.type)
             return None, False
         message = item.result.message
         usage.record(purpose, DRAFTING_MODEL, message, batch=True)
