@@ -386,14 +386,16 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
         f"Write the following parts of {company_name}'s \"{title}\". Produce exactly one entry in "
         f"`sections` per section_key below, in this order:",
     ]
+    factor = evidence_factor(job_id, spec)
     for sub_key in spec.subs:
         sub = report.sub(sub_key)
         key = section_key(spec.report, sub_key)
         heading = ("the report's opening (before its first subsection)" if sub_key == INTRO
                    else f'"{sub.title.format(company=company_name)}"')
-        words = reference_words(report.style_h1, sub.style_h2)
-        length = (f" Length: about {min(max(words, 150), 1800):,} words including tables -- the Team's usual "
-                  f"length for this part; go shorter where the evidence is thin, and no longer."
+        words = sub_words(report, sub_key, factor)
+        length = (f" Length: about {words:,} words including tables -- scaled to the evidence this data room "
+                  f"holds for this part; if the data room has nothing on it, one short paragraph naming what "
+                  f"is missing is enough. No longer."
                   if words else "")
         lines.append(f'- section_key "{key}": {heading}. {sub.guidance.format(company=company_name)}{length}')
     if spec.produces_intro() and spec.report != "executive_summary":
@@ -419,6 +421,10 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
     calibration = industry_modules.calibration(modules)
     if calibration:
         lines += ["", calibration]
+    if spec.report == "open_items":
+        unsourced = required_metrics.render_unsourced((job.get("structured_facts") or {}).get("ledger"), modules)
+        if unsourced:
+            lines += ["", unsourced]
     if spec.report == "executive_summary":
         facts = summary_sources.render_headline_facts(summary_sources.headline_facts(job))
         lines += ["", facts, "", summary_sources.INSTRUCTION] if facts else ["", summary_sources.INSTRUCTION]
@@ -467,18 +473,62 @@ def build_drafting_inputs(job_id: str, company_name: str, spec: SectionSpec) -> 
     return {
         "context": evidence.drafting_context(job_id),
         "user_content": build_user_content(job_id, company_name, spec),
-        "target_words": target_words(spec),
+        "target_words": target_words(spec, evidence_factor(job_id, spec)),
     }
 
 
-def target_words(spec: SectionSpec) -> int:
-    """The reference report's length for the parts one call writes."""
+# Length follows the evidence. The reference lengths (reference/
+# style_skeleton.json) come from a report on a large data room; a part
+# keeps a floor share of its reference length with no documents of its
+# own, rising to the full length at FULL_EVIDENCE_DOCS current documents
+# carrying its main tag. Research-driven parts (competition, exit) are
+# written largely from the web research memo, so they scale with the size
+# of the whole room instead (FULL_ROOM_DOCS).
+FULL_EVIDENCE_DOCS = 40
+FULL_ROOM_DOCS = 100
+_RESEARCH_DRIVEN = {"competition", "competition_supp", "exit_report", "acquirers", "exit_recs", "exit_summary"}
+_LENGTH_FLOOR = {"financial": 0.5, "scitech": 0.5, "commercial": 0.4, "ip": 0.35}
+_DEFAULT_FLOOR = 0.3
+_RESEARCH_FLOOR = 0.45
+
+
+def _current_docs(job_id) -> list[dict]:
+    files, _ = evidence.unique_files(job_id)
+    return [f for f in files if (f.get("digest") or {}).get("tags") and not (f.get("digest") or {}).get("superseded_by")
+            and not (f.get("digest") or {}).get("fallback")]
+
+
+def evidence_factor(job_id, spec: SectionSpec) -> float:
+    """Share of the reference length this part should take (0.3-1.0)."""
+    if spec.report == "open_items":
+        return 1.0
+    docs = _current_docs(job_id)
+    if spec.report == "executive_summary":
+        parts = [s for s in SECTION_SPECS if not s.summary_context and s.evidence_tags]
+        return round(sum(_factor(docs, s) for s in parts) / len(parts), 2)
+    return _factor(docs, spec)
+
+
+def _factor(docs: list[dict], spec: SectionSpec) -> float:
+    if spec.report in _RESEARCH_DRIVEN:
+        floor, share = _RESEARCH_FLOOR, len(docs) / FULL_ROOM_DOCS
+    else:
+        tag = spec.evidence_tags[0] if spec.evidence_tags else None
+        n = sum(1 for f in docs if tag in (f["digest"].get("tags") or []))
+        floor, share = _LENGTH_FLOOR.get(spec.report, _DEFAULT_FLOOR), n / FULL_EVIDENCE_DOCS
+    return round(min(1.0, floor + (1 - floor) * min(1.0, share)), 2)
+
+
+def sub_words(report, sub_key: str, factor: float = 1.0) -> int:
+    words = reference_words(report.style_h1, report.sub(sub_key).style_h2)
+    return int(min(max(words * factor, 120), 1800)) if words else 0
+
+
+def target_words(spec: SectionSpec, factor: float = 1.0) -> int:
+    """The length for the parts one call writes: the reference report's,
+    scaled by the evidence factor."""
     report = REPORT_BY_KEY[spec.report]
-    total = 0
-    for sub_key in spec.subs:
-        words = reference_words(report.style_h1, report.sub(sub_key).style_h2)
-        total += min(max(words, 150), 1800) if words else 600
-    return total
+    return sum(sub_words(report, s, factor) or int(600 * factor) for s in spec.subs)
 
 
 # ----------------------------------------------------------------- names --
