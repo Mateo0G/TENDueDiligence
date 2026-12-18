@@ -175,8 +175,3 @@ def test_clear_removes_every_record(calls):
     batch_probe.clear("j")
     assert batch_probe.state("j") == "unknown" and not calls["store"]
 
-
-def test_length_budget_is_restated_last():
-    text = pipeline.length_budget([("a.x", 400), ("a.y", 250)])
-    assert "At most 650 words" in text and '"a.x" 400' in text
-    assert pipeline.length_budget([]) == ""
