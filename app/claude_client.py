@@ -398,6 +398,12 @@ TAM/SAM figures with year and source and growth rates; the size of the \
 specific segment {company} sells into; price points and how customers \
 pay; the regulation that shapes the market; and the industry \
 trends and risks an investor should know."""),
+    ("benefit",
+     [("Independent evidence -- third-party or peer-reviewed studies, trials, test results, government or "
+       "industry data, published customer case studies -- for the main benefit that products like "
+       "{company}'s ({industry}) claim for their customers, and any evidence against it.", None, 3)],
+     """## Evidence for the claimed customer benefit
+State the main benefit {company}'s own materials claim for its customers (an outcome, a saving, a performance or quality gain). Then the independent evidence for and against benefits of that kind -- studies, trials, test results, third-party data, published case studies -- each with source and date, how closely it matches {company}'s product and customers, and what remains unproven. {company}'s own materials are not independent evidence."""),
 ]
 RESEARCH_CACHE_DAYS = int(os.environ.get("RESEARCH_CACHE_DAYS", "30"))
 RESEARCH_CONTEXT_CHARS = 14_000

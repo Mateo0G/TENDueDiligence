@@ -112,11 +112,15 @@ REPORTS: tuple[Report, ...] = (
             "whether the plan matches the sales model."),
         Sub("customer_input", "Customer Survey and Input", "Provider Survey and Customer Input",
             "Any survey, interviews, pilot feedback, or customer data: sample, method, results, and how "
-            "much weight it can bear. If none exists, say so and state what should be obtained."),
+            "much weight it can bear; then the independent evidence (from the research memo) for the "
+            "customer benefit the company claims, and what remains unproven. If no customer input exists, "
+            "say so and state what should be obtained."),
         Sub("market_size", "Market Size Analysis", "Market Size Analysis",
             "The company's TAM/SAM/SOM with its stated method and sources, then the Team's own check: H3 "
-            "'Assessment of the TAM/SAM/SOM' recomputing each tier from primary data (counts x price x "
-            "frequency), a table comparing every market-size figure found across documents, and H3 "
+            "'Assessment of the TAM/SAM/SOM' recomputing each tier bottom-up from primary data (counts of "
+            "buyers x price x purchase frequency, with the source of each input), the Team's own range "
+            "(low / base / high) beside management's figure and whether management's figure is reasonable, "
+            "a table comparing every market-size figure found across documents and research, and H3 "
             "'Conclusion on market size'."),
         Sub("swot", "Strengths and Weaknesses of the Sales and Marketing Plan", "Strengths and Weaknesses of the Sales and Marketing Plan",
             "H3 'Strengths' and H3 'Weaknesses', each a numbered list of specific, evidenced points (bold "
