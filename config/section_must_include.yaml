@@ -11,27 +11,12 @@
 # budget: the most characters must-include material may add to one call.
 
 corp_legal:
-  budget: 32000
+  budget: 51500
   clauses:
     - document: 'certificate of incorporation|restated certificate|certified copy|charter'
       anchors: ['anti-?dilution', 'protective provisions', 'redemption', 'adjustment(s)? (of|to) (the )?conversion price']
       max_chars: 3500
   documents:
-    # Latest answers first: the company's diligence responses, counsel's
-    # letters and system-of-record exports settle questions older
-    # documents leave open (generic patterns, newest first).
-    - match: 'diligence[ _-]?respons|(^|[^a-z])dd[ _-]?respons|responses? to (the )?(due )?diligence|response to (questions|request)'
-      max_docs: 2
-      max_chars: 4000
-    - match: 'counsel|legal opinion|opinion letter|attorney|law firm'
-      max_docs: 2
-      max_chars: 2500
-    - match: 'gmail|e-?mail|correspondence|\bmail\b'
-      max_docs: 2
-      max_chars: 2500
-    - match: 'carta|cap[ _-]?table (export|report)|securities[ _-]?ledger|stock[ _-]?ledger|good[ _-]?standing|secretary of state|form d\b'
-      max_docs: 2
-      max_chars: 2500
     - match: "investors.? rights"
       max_docs: 1
       max_chars: 3000
@@ -44,36 +29,49 @@ corp_legal:
     - match: 'form of (\w+ )?(warrant|convertible note|safe)'
       max_docs: 2
       max_chars: 2500
-
-contracts:
-  budget: 18000
-  clauses:
-    - document: 'certificate of incorporation|restated certificate|certified copy|charter'
-      anchors: ['anti-?dilution']
-      max_chars: 3000
-  documents:
-    # Latest answers first: the company's diligence responses, counsel's
-    # letters and system-of-record exports settle questions older
-    # documents leave open (generic patterns, newest first).
+    # Latest answers: the company's diligence responses, counsel's letters,
+    # correspondence and system-of-record exports settle questions older
+    # documents leave open (generic patterns, newest first). Listed after
+    # the established evidence, with their own budget on top of it, so
+    # they never crowd it out.
     - match: 'diligence[ _-]?respons|(^|[^a-z])dd[ _-]?respons|responses? to (the )?(due )?diligence|response to (questions|request)'
       max_docs: 2
       max_chars: 4000
     - match: 'counsel|legal opinion|opinion letter|attorney|law firm'
       max_docs: 2
       max_chars: 2500
+    - match: 'gmail|e-?mail|correspondence|\bmail\b'
+      max_docs: 3
+      max_chars: 2500
+    - match: 'carta|cap[ _-]?table (export|report)|securities[ _-]?ledger|stock[ _-]?ledger|good[ _-]?standing|secretary of state|form d\b'
+      max_docs: 2
+      max_chars: 2500
+
+contracts:
+  budget: 25000
+  clauses:
+    - document: 'certificate of incorporation|restated certificate|certified copy|charter'
+      anchors: ['anti-?dilution']
+      max_chars: 3000
+  documents:
     - match: "investors.? rights|side letter"
+      max_docs: 2
+      max_chars: 2500
+    # Latest answers: the company's diligence responses, counsel's letters,
+    # correspondence and system-of-record exports settle questions older
+    # documents leave open (generic patterns, newest first). Listed after
+    # the established evidence, with their own budget on top of it, so
+    # they never crowd it out.
+    - match: 'diligence[ _-]?respons|(^|[^a-z])dd[ _-]?respons|responses? to (the )?(due )?diligence|response to (questions|request)'
+      max_docs: 2
+      max_chars: 4000
+    - match: 'counsel|legal opinion|opinion letter|attorney|law firm'
       max_docs: 2
       max_chars: 2500
 
 financial:
-  budget: 26000
+  budget: 30000
   documents:
-    # Latest answers first: the company's diligence responses, counsel's
-    # letters and system-of-record exports settle questions older
-    # documents leave open (generic patterns, newest first).
-    - match: 'diligence[ _-]?respons|(^|[^a-z])dd[ _-]?respons|responses? to (the )?(due )?diligence|response to (questions|request)'
-      max_docs: 2
-      max_chars: 4000
     - match: 'bank statement|statements?/'
       max_docs: 3
       max_chars: 2000
@@ -92,6 +90,14 @@ financial:
     - match: 'board (meeting )?minutes|bod meeting'
       max_docs: 3
       max_chars: 2500
+    # Latest answers: the company's diligence responses, counsel's letters,
+    # correspondence and system-of-record exports settle questions older
+    # documents leave open (generic patterns, newest first). Listed after
+    # the established evidence, with their own budget on top of it, so
+    # they never crowd it out.
+    - match: 'diligence[ _-]?respons|(^|[^a-z])dd[ _-]?respons|responses? to (the )?(due )?diligence|response to (questions|request)'
+      max_docs: 2
+      max_chars: 4000
 
 hr:
   budget: 20000
