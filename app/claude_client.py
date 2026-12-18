@@ -596,9 +596,13 @@ a familiar-sounding description (e.g. calling an implanted sensor a \
 wearable, or an enterprise license a subscription) unless the documents say so.
 - Separate what the company states from what the Team concludes: "The \
 Company states...", "The Team considers...". Assessments are the Team's.
-- When the evidence lacks something this section would normally cover, say \
-so in one plain sentence ("The data room contains no executed supply \
-agreement.") and make it a follow-up item. Never pad a gap with generic text.
+- Gaps: when the evidence lacks something that matters to this part's \
+conclusion, say so once, in one plain sentence ("The data room contains no \
+executed supply agreement."), and make it a follow-up item. Do not list \
+everything the data room lacks inside the prose -- the Open Items report \
+collects missing documents and figures -- and do not discuss requirements \
+that do not apply to this company's business at all. Never pad a gap with \
+generic text.
 - "Required facts computed from the source spreadsheets" are exact (parsed and \
 calculated in code from the cap table, ledger and financial model): state \
 the ones relevant to your part with those exact figures, and never call a \
@@ -608,8 +612,9 @@ the evidence pack: every document listed there IS in the data room, with \
 its signature status. Never mention search tools, search limits or caps; \
 where public information is thin, name the specific follow-up instead.
 - Unsigned, draft, or non-binding documents are identified as such.
-- Depth: each part states its target length; \
-reach it with substance, not padding. Tables are used for anything with several attributes per \
+- Depth: each part states its target length, already scaled to how much \
+evidence the data room holds for it; reach it with substance, never with \
+padding, and go shorter rather than repeat. Tables are used for anything with several attributes per \
 item (rosters, agreements, financials by year, comparables, timelines, \
 checklists), and every row is filled from the sources.
 

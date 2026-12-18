@@ -1,7 +1,7 @@
 # Required metrics per report (2.6). Generic: no company's names or figures.
 #
 # Each report must state every metric, with the exact figure, its date and
-# its source document, or say "not in data room". `ledger` is a regex over
+# its source document; one with no source goes to the Open Items report. `ledger` is a regex over
 # fact-ledger attributes (lowercase); when a ledger fact matches, its value
 # is pre-filled in the prompt and the verification pass checks that the
 # figure appears in the report. `headline: true` metrics also go to the

@@ -1,6 +1,6 @@
 """Required-metrics schema (2.6): config/required_metrics.yaml lists, per
 report, the metrics it must state -- from the fact ledger or the computed
-spreadsheet facts, or else "not in data room". The executive summary gets
+spreadsheet facts; metrics with no source go to the Open Items report. The executive summary gets
 every report's headline metrics.
 
 Each drafting part gets its checklist with ledger values pre-filled;
@@ -66,9 +66,10 @@ def render(report: str, ledger: dict | None, modules: tuple[str, ...] = ()) -> s
         return ""
     head = ("### Headline metrics the executive summary must state" if report == "executive_summary"
             else "### Required metrics for this report")
-    lines = [head, "State each with the exact figure, its date and its source document. Where the data room has "
-                   "no source for one, write \"not in data room\" in one line and add it to the follow-up items. "
-                   "Use the computed facts for prices, share counts, conversion and runway."]
+    lines = [head, "State each one the data room supports, with the exact figure, its date and its source "
+                   "document. Leave out of the prose any metric the data room has no source for (the Open Items "
+                   "report lists missing information); mention its absence only where it changes this report's "
+                   "conclusion, once. Use the computed facts for prices, share counts, conversion and runway."]
     for m in ms:
         vals = "; ".join(f"{f['subject']} {f['attribute']}: {f['value']}"
                          + (f" (as of {f['as_of']}" if f["as_of"] else " (") + f", per {f['source']})"
@@ -76,6 +77,18 @@ def render(report: str, ledger: dict | None, modules: tuple[str, ...] = ()) -> s
                          for f in matches(m, ledger))
         lines.append(f"- {m['label']}" + (f" -- ledger: {vals}" if vals else ""))
     return "\n".join(lines)
+
+
+def render_unsourced(ledger: dict | None, modules: tuple[str, ...] = ()) -> str:
+    """For the Open Items report: every required metric with no ledger
+    value, by report -- the reports leave these out of their prose."""
+    rows = [f"- {r}: {m['label']}" for r in reports(modules) for m in metrics_for(r, modules)
+            if m.get("ledger") and not matches(m, ledger)]
+    if not rows:
+        return ""
+    return ("### Required metrics with no source in the data room (record each as an open item; group by "
+            "report area; skip any that the drafted reports show are not relevant to this company)\n"
+            + "\n".join(rows))
 
 
 _FIGURE = re.compile(r"\$?\d[\d,]*(?:\.\d+)?(?:\s?(?:%|million|billion|[kmb]\b))?", re.I)

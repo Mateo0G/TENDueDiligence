@@ -407,10 +407,12 @@ REPORTS: tuple[Report, ...] = (
             "must be done before closing."),
     )),
     Report("open_items", "Open Items and Documents Requested", "Consolidated Diligence Follow-Up", "Exit Strategy Recommendations", 16, (
-        _intro("After the callout, a table consolidating EVERY open item raised anywhere in the report "
-               "and every expected document missing from the dataroom: # | item / document | report "
-               "area | why it matters | requested from | priority (before closing / after closing). "
-               "Then a short numbered list of the 5 items that most affect the investment decision."),
+        _intro("After the callout, a table consolidating EVERY open item raised anywhere in the report, "
+               "every expected document missing from the dataroom, and every required metric the data room "
+               "has no source for (the reports leave these out of their prose, so this table is where they "
+               "are recorded): # | item / document | report area | why it matters | requested from | priority "
+               "(before closing / after closing). Group items by report area; merge duplicates. Then a short "
+               "numbered list of the 5 items that most affect the investment decision."),
     )),
 )
 

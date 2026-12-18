@@ -23,7 +23,14 @@ def test_render_prefills_ledger_values_best_first():
     text = rm.render("financial", LEDGER)
     assert "Latest cash balance" in text and "$256,500 (as of 2030-06-30, per bank.pdf)" in text
     assert text.index("$256,500") < text.index("$300,000")
-    assert "not in data room" in text
+    assert "not in data room" not in text and "Open Items" in text   # gaps go to Open Items, not the prose
+
+
+def test_unsourced_metrics_listed_for_open_items():
+    text = rm.render_unsourced(LEDGER)
+    assert "Required metrics with no source" in text
+    assert "Latest cash balance" not in text            # the ledger has it
+    assert "Headcount" not in text and "- ip: Trademarks" in text
 
 
 def test_tokens_and_checks():
