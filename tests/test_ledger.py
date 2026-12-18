@@ -60,21 +60,38 @@ def test_resolve_authority_then_date_and_ties():
     assert tie["status"] == "unresolved"
 
 
-def test_track_issues_rejects_answers_that_predate_the_question(monkeypatch):
+def test_track_issues_shortlists_then_picks(monkeypatch):
     from app import claude_client
-    raised = [{"item": "Clarify intended use", "status": "raised", "raised_by": "regulator",
-               "source": "agency_letter.pdf", "date": "2030-03-01"},
-              {"item": "Provide signed assignment", "status": "raised", "raised_by": "counsel",
-               "source": "counsel_memo.pdf", "date": "2030-05-01"}]
-    answers = [{"item": "Intended use clarified in response", "status": "resolved", "raised_by": "",
-                "source": "response.pdf", "date": "2030-04-15"},
-               {"item": "Assignment executed", "status": "resolved", "raised_by": "",
-                "source": "assignment.pdf", "date": "2030-01-10"}]
-    monkeypatch.setattr(claude_client, "match_open_items", lambda *a, **k: [
-        SimpleNamespace(issue=1, answer=1), SimpleNamespace(issue=2, answer=2)])
-    out = ledger.track_issues("Acme", raised, answers)
-    assert out[0]["status"] == "resolved" and out[0]["resolved_by"] == "response.pdf"
-    assert out[1]["status"] == "open"  # the "answer" is dated before the question
+    raised = [{"item": "Clarify intended use of the reader device (regulator)", "status": "raised",
+               "raised_by": "regulator", "source": "agency_letter.pdf", "date": "2030-03-01"},
+              {"item": "Provide signed patent assignment from founder (counsel)", "status": "raised",
+               "raised_by": "counsel", "source": "counsel_memo.pdf", "date": "2030-05-01"},
+              {"item": "Reconcile bank balance of $145,061.18 (Acme)", "status": "raised", "raised_by": "",
+               "source": "balance.pdf", "date": "2030-06-30"}]
+    answers = [{"item": "Intended use of reader device limited to laboratories (Acme response p. 2)",
+                "status": "resolved", "raised_by": "", "source": "agency_letter.pdf", "date": "2030-04-15"},
+               {"item": "Patent assignment from founder executed (counsel)", "status": "resolved",
+                "raised_by": "", "source": "assignment.pdf", "date": "2030-01-10"},
+               {"item": "Acme hired a controller in 2030 (Acme)", "status": "resolved", "raised_by": "",
+                "source": "board.pdf", "date": "2030-07-01"},
+               {"item": "Bank statement shows 145061.18 at quarter end", "status": "resolved", "raised_by": "",
+                "source": "bank.pdf", "date": "2030-07-05"}]
+    cands = ledger.issue_candidates(raised, answers, company_name="Acme Inc.")
+    assert cands[0] == [0]   # same document answers its own question
+    assert cands[1] == []    # the assignment is dated before the question
+    assert cands[2] == [3]   # shared figure; company name and year are not subject words
+    seen = []
+
+    def pick(company, issues):
+        seen.extend(issues)
+        return [SimpleNamespace(issue=n, answer="a") for n, _, _ in issues]
+
+    monkeypatch.setattr(claude_client, "match_open_items", pick)
+    out = ledger.track_issues("Acme Inc.", raised, answers)
+    assert [n for n, _, _ in seen] == [1, 3]  # issue 2 has no candidate: no model question
+    assert out[0]["status"] == "resolved" and out[0]["resolved_by"] == "agency_letter.pdf"
+    assert out[1]["status"] == "open" and out[1]["resolved_by"] == ""
+    assert out[2]["resolved_by"] == "bank.pdf"
 
 
 def test_render_lists_multi_source_and_issues_only():

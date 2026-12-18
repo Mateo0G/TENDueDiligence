@@ -887,31 +887,37 @@ def extract_claims(company_name: str, lines: list[tuple[str, str]]) -> list[_Cla
 
 class _ItemMatch(__import__("pydantic").BaseModel):
     issue: int
-    answer: int
+    reason: str
+    answer: str
 
 
 class _ItemMatches(__import__("pydantic").BaseModel):
     matches: list[_ItemMatch]
 
 
-def match_open_items(company_name: str, raised: list[str], answers: list[str]) -> list[_ItemMatch]:
-    """One reading-model call: which later item answers, provides or
-    reports progress on each raised question or open item?"""
+def match_open_items(company_name: str, issues: list[tuple[int, str, list[str]]]) -> list[_ItemMatch]:
+    """One reading-model call per batch of issues: for each raised question
+    or open item, which of its few candidate answers (pre-selected in
+    Python by shared subject words and date order) actually answers it?"""
+    blocks = []
+    for n, text, cands in issues:
+        blocks.append(f"Issue {n}: {text}\n" + "\n".join(f"  {chr(97 + i)}) {c}" for i, c in enumerate(cands))
+                      + "\n  none) none of these answers it")
     response = _create(
         _client(), "issue_tracker",
         model=READ_MODEL,
         **model_config.no_thinking(READ_MODEL),
-        max_tokens=4000,
-        system=("You track open items in a company's due diligence data room. Given questions/open items raised "
-                "in documents and items that later documents resolve or report progress on, return a match only "
-                "when the answer item clearly addresses the same question (same subject: the same request, "
-                "deficiency, regulator question or missing document). Prefer the latest answer. Omit issues "
-                "with no clear answer. JSON only."),
+        max_tokens=6000,
+        system=("You track open items in a company's due diligence data room. Each issue (a question, request or "
+                "open item raised in a document, with its date and source) is followed by a few candidate items "
+                "from documents dated on or after it (date | source | status | item), shortlisted only because "
+                "they share some words -- most are NOT answers. For every issue return: `reason`, one short "
+                "sentence on whether a candidate responds to this exact issue; `answer`, the letter of the "
+                "candidate that answers it, provides what was asked, or reports progress on that same item, "
+                "or \"none\". Sharing a topic, a product, a study or a figure is not enough; a different task "
+                "or a parallel open item is \"none\". If several answer it, pick the latest. JSON only."),
         output_config=_output_config(_ItemMatches, None, READ_MODEL),
-        messages=[{"role": "user", "content": (
-            f"Company: {company_name}.\n\nRaised items (number | date | source | raised by | item):\n"
-            + "\n".join(raised) + "\n\nAnswering items (number | date | source | status | item):\n"
-            + "\n".join(answers))}],
+        messages=[{"role": "user", "content": f"Company: {company_name}.\n\n" + "\n\n".join(blocks)}],
     )
     return parse_structured_response(response, _ItemMatches).matches
 

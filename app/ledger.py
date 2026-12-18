@@ -8,9 +8,11 @@ latest as-of / document date. Disagreeing values are kept as
 the group is `unresolved` and the writers are told to state both.
 
 Issue tracker: every `open_items` entry a document raises is matched
-against what later documents provide or resolve -- one reading-model call
-(cheap tier) proposes matches, Python checks the dates (a resolution must
-not predate the question). Status: open / in_progress / resolved, with the
+against what later documents provide or resolve. Python shortlists a few
+candidate answers per issue (shared subject words and figures, answer not
+dated before the question); one cheap-model call per batch picks the one
+that actually answers it. A document that answers questions it quotes
+(e.g. a response letter) can resolve its own items. Status: open / in_progress / resolved, with the
 resolving document.
 
 Only groups with two or more sources (where resolution matters) and the
@@ -158,28 +160,91 @@ def collect_issues(files: list[dict], registry: dict[str, dict]) -> tuple[list[d
     return raised, answers
 
 
+_ISSUE_STOP = {
+    "about", "also", "been", "being", "company", "confirm", "confirmed", "confirmation", "could", "diligence",
+    "document", "documents", "does", "from", "have", "into", "item", "items", "missing", "need", "needed",
+    "needs", "obtain", "please", "provide", "provided", "request", "requested", "required", "requires",
+    "review", "should", "that", "their", "there", "these", "this", "those", "under", "were", "what", "when",
+    "which", "will", "with", "would", "explain", "clarify", "clarified", "pending", "outstanding", "status",
+    "update", "updated", "response", "responses", "answer", "answered",
+}
+CANDIDATES = 4
+ISSUE_BATCH = 30
+
+
+def _terms(text: str, drop: frozenset = frozenset()) -> set[str]:
+    """Subject words (6-letter stems, so 'reconcile' meets 'reconciliation')
+    and figures (digits only, years left out) of an issue or answer. The
+    trailing "(who raised it / page)" note and the company's own name are
+    not subject words."""
+    low = re.sub(r"\([^()]*\)\s*$", "", (text or "").lower())
+    out = {w[:6] for w in re.findall(r"[a-z][a-z\-]{3,}", low) if w not in _ISSUE_STOP and w[:6] not in drop}
+    out |= {d for d in (re.sub(r"\D", "", n) for n in re.findall(r"\d[\d,.]*\d", low))
+            if not re.fullmatch(r"(19|20)\d\d", d)}
+    return {t for t in out if len(t) >= 3}
+
+
+def issue_candidates(raised: list[dict], answers: list[dict], k: int = CANDIDATES,
+                     company_name: str = "") -> list[list[int]]:
+    """For each raised item, up to `k` answer indexes that share its subject
+    words (weighted by rarity across the answers) and are not dated before
+    it. Two shared words, or one shared figure, are needed."""
+    import math
+    from collections import Counter
+
+    drop = frozenset(w[:6] for w in re.findall(r"[a-z]{4,}", _LEGAL.sub(" ", company_name.lower())))
+    a_terms = [_terms(a["item"], drop) for a in answers]
+    df = Counter(t for ts in a_terms for t in ts)
+    n = len(answers)
+    out = []
+    for r in raised:
+        rt = _terms(r["item"], drop)
+        scored = []
+        for j, a in enumerate(answers):
+            if a is r or a["item"] == r["item"]:
+                continue
+            if r["date"] and a["date"] and a["date"] < r["date"]:
+                continue
+            if a["status"] != "resolved" and a["source"] == r["source"]:
+                continue  # a sibling open item in the same document, not an answer
+            shared = rt & a_terms[j]
+            if len(shared) < 2 and not any(t.isdigit() for t in shared):
+                continue
+            score = sum(math.log((n + 1) / (df[t] + 0.5)) for t in shared)
+            scored.append((score, a["date"] or "", j))
+        scored.sort(reverse=True)
+        out.append([j for _, _, j in scored[:k]])
+    return out
+
+
 def track_issues(company_name: str, raised: list[dict], answers: list[dict]) -> list[dict]:
-    """Match raised items to later answers (one cheap-model call), then keep
-    only matches whose answer is not dated before the question."""
+    """Match raised items to answers: Python shortlists candidates (shared
+    subject words, answer not dated before the question), then one cheap
+    model call per batch picks the candidate that actually answers it."""
     from app import claude_client
 
     if not raised:
         return []
-    raised = raised[:150]
-    answers = answers[:250]
-    matches = claude_client.match_open_items(
-        company_name,
-        [f"{n} | {r['date'] or 'undated'} | {r['source']} | {r['raised_by']} | {r['item']}" for n, r in enumerate(raised, 1)],
-        [f"{n} | {a['date'] or 'undated'} | {a['source']} | {a['status']} | {a['item']}" for n, a in enumerate(answers, 1)],
-    ) if answers else []
-    by_issue = {m.issue: m for m in matches}
+    raised = raised[:200]
+    answers = answers[:400]
+    cands = issue_candidates(raised, answers, company_name=company_name)
+    asks = [(n, f"{r['date'] or 'undated'} | {r['source']} | {r['raised_by']} | {r['item']}",
+             [f"{answers[j]['date'] or 'undated'} | {answers[j]['source']} | {answers[j]['status']} | "
+              f"{answers[j]['item']}" for j in cs])
+            for n, (r, cs) in enumerate(zip(raised, cands), 1) if cs]
+    picked: dict[int, int] = {}
+    for i in range(0, len(asks), ISSUE_BATCH):
+        for m in claude_client.match_open_items(company_name, asks[i:i + ISSUE_BATCH]):
+            letter = (m.answer or "").strip().lower()[:1]
+            cs = cands[m.issue - 1] if 1 <= m.issue <= len(raised) else []
+            if letter and 0 <= ord(letter) - 97 < len(cs):
+                picked[m.issue] = cs[ord(letter) - 97]
     out = []
     for n, r in enumerate(raised, 1):
-        m = by_issue.get(n)
-        a = answers[m.answer - 1] if m and 1 <= m.answer <= len(answers) else None
+        a = answers[picked[n]] if n in picked else None
         if a and r["date"] and a["date"] and a["date"] < r["date"]:
             a = None  # an answer can't predate the question
-        status = (("resolved" if a["status"] == "resolved" else "in_progress") if a and a["source"] != r["source"]
+        status = (("resolved" if a["status"] == "resolved" else "in_progress") if a
                   else r["status"] if r["status"] == "in_progress" else "open")
         out.append({**r, "status": status, "resolved_by": a["source"] if a else "",
                     "resolution": a["item"] if a else "", "resolution_date": a["date"] if a else ""})
