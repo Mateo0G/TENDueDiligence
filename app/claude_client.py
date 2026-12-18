@@ -296,8 +296,10 @@ dates, people, product description and milestones. Where documents \
 disagree, record the conflict and resolve it: prefer the most recent \
 document, executed over unsigned, and primary records (charter, executed \
 agreements, financial statements, the latest model) over summaries (decks, \
-one-pagers). Include every material figure. Respond with JSON only, \
-matching the schema.
+one-pagers). Include every material figure. Figures computed in code are \
+given first in the pack and are added to the sheet for you: do not restate \
+them, and do not do your own arithmetic for prices, share counts, \
+ownership or valuations. Respond with JSON only, matching the schema.
 """
 
 
@@ -615,7 +617,10 @@ generic text.
 - "Required facts computed from the source spreadsheets" are exact (parsed and \
 calculated in code from the cap table, ledger and financial model): state \
 the ones relevant to your part with those exact figures, and never call a \
-count "evolving" or "not recomputed" when it is listed there.
+count "evolving" or "not recomputed" when it is listed there. Do not work \
+out per-share prices, conversion shares, step-ups, ownership or valuations \
+yourself when a computed fact gives them; where none does, quote the \
+document's own figure, or show the inputs and call it the Team's estimate.
 - Before writing that a document is missing, unsigned or unconfirmed, check \
 the evidence pack: every document listed there IS in the data room, with \
 its signature status. Never mention search tools, search limits or caps; \

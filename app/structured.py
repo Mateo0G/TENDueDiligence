@@ -580,6 +580,33 @@ def _fmt(v) -> str:
     return f"{n:g}"
 
 
+_PER_SHARE = re.compile(r"per share|/\s*share|price per", re.I)
+_DERIVED = re.compile(r"implied|step-?up|conversion price|fully diluted|ownership|dilution", re.I)
+_DOLLARS = re.compile(r"\$\s?\d[\d,]*\.\d+")
+
+
+def pin_computed(key_facts: dict, structured: dict | None) -> dict:
+    """Put the figures computed in code at the top of the Key Facts sheet,
+    and drop the model's own derived per-share figures (implied prices,
+    conversion prices, step-ups) that code computed differently -- so the
+    drafting calls are offered one number, the computed one."""
+    computed = [f for f in (structured or {}).get("facts") or [] if f.startswith("COMPUTED:")]
+    if not computed or not key_facts or key_facts.get("error"):
+        return key_facts
+    known = {m.replace(" ", "") for f in computed for m in _DOLLARS.findall(f)}
+    kept, dropped = [], []
+    for k in key_facts.get("facts") or []:
+        text = k.get("fact", "")
+        figures = {m.replace(" ", "") for m in _DOLLARS.findall(text)}
+        if _PER_SHARE.search(text) and _DERIVED.search(text) and figures - known:
+            dropped.append(text)
+        else:
+            kept.append(k)
+    pinned = [{"topic": "deal_terms", "fact": f[len("COMPUTED:"):].strip() + " (computed in code; use exactly)",
+               "sources": ["computed from the cap table, notes and round terms"], "as_of": ""} for f in computed]
+    return {**key_facts, "facts": pinned + kept, "dropped_derived": dropped}
+
+
 def render(structured: dict | None) -> str:
     if not structured or not structured.get("facts"):
         return ""

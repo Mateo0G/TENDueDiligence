@@ -17,7 +17,6 @@ import os
 # --------------------------------------------------------------- routing --
 # Sonnet tier writes the report; Haiku tier reads, extracts and checks.
 DRAFTING_MODEL = os.environ.get("DRAFTING_MODEL", "claude-sonnet-5")
-KEY_FACTS_MODEL = os.environ.get("KEY_FACTS_MODEL", DRAFTING_MODEL)
 # QA scores the finished report for the Report Card appendix; on Haiku 5.5
 # it costs ~$0.09 instead of $0.41 (decided 2026-11-20). QA_MODEL overrides.
 QA_MODEL = os.environ.get("QA_MODEL", "claude-haiku-5-5")
@@ -29,6 +28,10 @@ GAP_MITIGATION_MODEL = os.environ.get("GAP_MITIGATION_MODEL", DRAFTING_MODEL)
 # well under the 100k-token tier boundary (~25k tokens each).
 READ_MODEL = os.environ.get("READ_MODEL", "claude-haiku-5-5")
 RESEARCH_MODEL = os.environ.get("RESEARCH_MODEL", "claude-haiku-5-5")
+# Key Facts: the figures that need arithmetic are computed in code
+# (app/structured.py) and pinned onto the sheet; the cheap tier extracts
+# the rest. KEY_FACTS_MODEL=claude-sonnet-5 restores the old setup.
+KEY_FACTS_MODEL = os.environ.get("KEY_FACTS_MODEL", READ_MODEL)
 
 
 # ---------------------------------------------------------------- prices --

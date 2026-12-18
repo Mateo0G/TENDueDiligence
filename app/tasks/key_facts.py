@@ -49,8 +49,10 @@ def run_key_facts(task: dict) -> dict:
             raise
         repo.set_job_key_facts(job_id, {"error": str(exc)[:500]})
         return {"fallback": True}
-    repo.set_job_key_facts(job_id, result.model_dump())
+    sheet = structured.pin_computed(result.model_dump(), facts)
+    repo.set_job_key_facts(job_id, sheet)
     return {"profile_modules": [m["name"] for m in prof.get("modules") or []], "families": families, "spreadsheet_facts": len(facts.get("facts") or []),
             "ledger": (facts.get("ledger") or {}).get("counts") or (facts.get("ledger") or {}).get("error"),
             "facts": len(result.facts), "conflicts": len(result.conflicts),
-            "missing_documents": len(result.missing_documents)}
+            "missing_documents": len(result.missing_documents),
+            "dropped_derived": sheet.get("dropped_derived") or []}
