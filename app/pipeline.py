@@ -231,9 +231,12 @@ def _heading_marker(level: int) -> str:
     return "#" * max(1, min(level, 4))
 
 
-def render_blocks_as_text(blocks: list[dict]) -> str:
+def render_blocks_as_text(blocks: list[dict], tables: bool = True) -> str:
     """Turn a section's blocks back into plain text, for feeding a completed
-    section to a dependent drafting task, QA, or gap analysis."""
+    section to a dependent drafting task, QA, or gap analysis. With
+    `tables=False` a table becomes one line (caption, columns, row count):
+    the executive summary works from the sections' prose, whose findings
+    already state the figures that matter."""
     lines = []
     for block in blocks:
         btype = block.get("type")
@@ -248,6 +251,9 @@ def render_blocks_as_text(blocks: list[dict]) -> str:
                 lines.append(f"{i}. {item}" if block.get("numbered") else f"- {item}")
         elif btype == "note":
             lines.append(f"({block['text']})")
+        elif btype == "table" and not tables:
+            lines.append(f"[Table: {block.get('caption') or 'untitled'} -- columns: "
+                         f"{', '.join(block.get('headers') or [])}; {len(block.get('rows') or [])} rows]")
         elif btype == "table":
             if block.get("caption"):
                 lines.append(block["caption"])
@@ -313,7 +319,8 @@ def build_dependency_context(job_id: str, spec: SectionSpec) -> str:
             if row is None:
                 continue
             if full_summary:
-                block = summary_sources.section_block(key, row["title"], render_blocks_as_text(row["content"]))
+                block = summary_sources.section_block(key, row["title"],
+                                                      render_blocks_as_text(row["content"], tables=False))
                 if used + len(block) > summary_sources.TOTAL_CAP:
                     block = _summarize_section(row, sub_key)   # over the cap: fall back to the condensed view
                 used += len(block)
