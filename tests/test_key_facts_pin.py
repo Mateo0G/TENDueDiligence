@@ -26,3 +26,11 @@ def test_pin_computed_without_computed_facts_is_a_no_op():
     kf = {"facts": [{"topic": "deal_terms", "fact": "Implied price $3.10 per share", "sources": [], "as_of": ""}]}
     assert structured.pin_computed(kf, {"facts": ["Funding round Seed: $1.0M"]}) == kf
     assert structured.pin_computed({"error": "x"}, {"facts": ["COMPUTED: a"]}) == {"error": "x"}
+
+
+def test_quoted_terms_are_not_dropped():
+    sf = {"facts": ["COMPUTED: Series A at $45.0M pre-money implies about $5.14 per share; a 4.4x step-up."]}
+    kf = {"facts": [{"topic": "deal_terms", "fact": "Warrant coverage 25% of note amount divided by the conversion "
+                     "price per share, $0.01 exercise price", "sources": [], "as_of": ""}]}
+    out = structured.pin_computed(kf, sf)
+    assert out["dropped_derived"] == [] and len(out["facts"]) == 2

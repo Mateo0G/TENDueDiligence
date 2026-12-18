@@ -437,6 +437,11 @@ def compute(job_id) -> dict:
         for c in parse_cash_series(wb):
             if c["series"] not in [x["series"] for x in cash]:
                 cash.append({**c, "file": name})
+    if not caps:
+        # No current spreadsheet holds a cap table: use the newest
+        # superseded one rather than none (a version mix-up must not erase
+        # the share count every per-share figure depends on).
+        caps = _superseded_caps(job_id)
     cap = max(caps, key=lambda c: (bool(c.get("plan_pool")), c["fully_diluted"] or 0)) if caps else None
     try:
         terms = note_terms(job_id)
@@ -447,6 +452,23 @@ def compute(job_id) -> dict:
            "note_terms": terms, "cash_series": cash, "facts": [],
            "spreadsheets": {"used": used, "skipped_superseded": skipped}}
     out["facts"] = _facts(out)
+    return out
+
+
+def _superseded_caps(job_id) -> list[dict]:
+    out = []
+    files = [f for f in repo.list_dataroom_files(job_id)
+             if f["original_filename"].lower().endswith((".xlsx", ".xlsm"))
+             and (f.get("digest") or {}).get("superseded_by")]
+    for f in sorted(files, key=lambda f: (f.get("digest") or {}).get("document_date") or "", reverse=True):
+        try:
+            wb = openpyxl.load_workbook(io.BytesIO(storage.get_bytes(f["object_key"])), data_only=True)
+        except Exception:
+            continue
+        cap = parse_cap_table(wb)
+        if cap:
+            out.append({**cap, "file": f.get("source_path") or f["original_filename"], "as_of": _as_of(wb)})
+            break
     return out
 
 
@@ -585,7 +607,7 @@ def _fmt(v) -> str:
 
 
 _PER_SHARE = re.compile(r"per share|/\s*share|price per", re.I)
-_DERIVED = re.compile(r"implied|step-?up|conversion price|fully diluted|ownership|dilution", re.I)
+_DERIVED = re.compile(r"implied|step-?up", re.I)
 _DOLLARS = re.compile(r"\$\s?\d[\d,]*\.\d+")
 
 
@@ -597,6 +619,11 @@ def pin_computed(key_facts: dict, structured: dict | None) -> dict:
     computed = [f for f in (structured or {}).get("facts") or [] if f.startswith("COMPUTED:")]
     if not computed or not key_facts or key_facts.get("error"):
         return key_facts
+    # Only a model-derived per-share figure that code also derived is dropped
+    # (an implied price or step-up); quoted terms (exercise or conversion
+    # prices from the documents) stay.
+    if not any(_PER_SHARE.search(f) and _DERIVED.search(f) for f in computed):
+        return {**key_facts, "facts": _pinned(computed) + list(key_facts.get("facts") or []), "dropped_derived": []}
     known = {m.replace(" ", "") for f in computed for m in _DOLLARS.findall(f)}
     kept, dropped = [], []
     for k in key_facts.get("facts") or []:
@@ -606,9 +633,12 @@ def pin_computed(key_facts: dict, structured: dict | None) -> dict:
             dropped.append(text)
         else:
             kept.append(k)
-    pinned = [{"topic": "deal_terms", "fact": f[len("COMPUTED:"):].strip() + " (computed in code; use exactly)",
-               "sources": ["computed from the cap table, notes and round terms"], "as_of": ""} for f in computed]
-    return {**key_facts, "facts": pinned + kept, "dropped_derived": dropped}
+    return {**key_facts, "facts": _pinned(computed) + kept, "dropped_derived": dropped}
+
+
+def _pinned(computed: list[str]) -> list[dict]:
+    return [{"topic": "deal_terms", "fact": f[len("COMPUTED:"):].strip() + " (computed in code; use exactly)",
+             "sources": ["computed from the spreadsheets"], "as_of": ""} for f in computed]
 
 
 def render(structured: dict | None) -> str:
