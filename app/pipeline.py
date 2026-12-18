@@ -395,13 +395,16 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
         f"`sections` per section_key below, in this order:",
     ]
     factor = evidence_factor(job_id, spec)
+    budget = []
     for sub_key in spec.subs:
         sub = report.sub(sub_key)
         key = section_key(spec.report, sub_key)
         heading = ("the report's opening (before its first subsection)" if sub_key == INTRO
                    else f'"{sub.title.format(company=company_name)}"')
         words = sub_words(report, sub_key, factor)
-        length = (f" Length: about {words:,} words including tables -- scaled to the evidence this data room "
+        if words:
+            budget.append((key, words))
+        length = (f" Length: up to {words:,} words including tables -- scaled to the evidence this data room "
                   f"holds for this part; if the data room has nothing on it, one short paragraph naming what "
                   f"is missing is enough. No longer."
                   if words else "")
@@ -473,7 +476,20 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
     text = "\n".join(lines)
     if len(text) > MAX_USER_CONTENT_CHARS:
         text = text[:MAX_USER_CONTENT_CHARS] + "\n[... remaining context omitted for length]"
-    return text
+    return text + length_budget(budget)
+
+
+def length_budget(budget: list[tuple[str, int]]) -> str:
+    """The word budget restated after all the source text, where the
+    writer reads it last: drafts ran ~40% over targets stated only before
+    tens of thousands of characters of excerpts."""
+    if not budget:
+        return ""
+    total = sum(w for _, w in budget)
+    parts = "; ".join(f'"{k}" {w:,}' for k, w in budget)
+    return (f"\n\n### Length budget (a ceiling, not a goal)\nAt most {total:,} words in total, tables included: "
+            f"{parts}. Where the sources support more, keep the points that matter most to an investor and "
+            f"leave out the rest; never pad a part with little evidence.")
 
 
 def build_drafting_inputs(job_id: str, company_name: str, spec: SectionSpec) -> dict:
