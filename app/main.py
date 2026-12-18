@@ -741,11 +741,15 @@ def company_profile(job_id: str):
 @app.get("/jobs/{job_id}/registry")
 def document_registry(job_id: str):
     """The document registry (type, dates, signature status, family,
-    authority) and the fact ledger and issue tracker built from it."""
+    authority), the fact ledger and issue tracker built from it, and the
+    facts computed in code from the spreadsheets (with the spreadsheets
+    skipped as superseded) and the Key Facts sheet those feed."""
     job = _require_job(job_id)
     from app import doc_registry
     sf = job.get("structured_facts") or {}
-    return {"documents": doc_registry.build(job_id), "ledger": sf.get("ledger")}
+    return {"documents": doc_registry.build(job_id), "ledger": sf.get("ledger"),
+            "computed_facts": sf.get("facts") or [], "spreadsheets": sf.get("spreadsheets") or {},
+            "key_facts": job.get("key_facts")}
 
 
 @app.get("/jobs/{job_id}/usage", response_model=UsageOut)

@@ -407,12 +407,15 @@ def compute(job_id) -> dict:
     caps, prices, tables = [], {}, {"rounds": [], "grants": [], "scenarios": []}
     note_groups: list[dict] = []
     cash: list[dict] = []
+    used, skipped = [], []
     for f in repo.list_dataroom_files(job_id):
         if not f["original_filename"].lower().endswith((".xlsx", ".xlsm")):
             continue
         d = f.get("digest") or {}
         if d.get("superseded_by"):
+            skipped.append(f"{f.get('source_path') or f['original_filename']} (superseded by {d['superseded_by']})")
             continue
+        used.append(f.get("source_path") or f["original_filename"])
         try:
             wb = openpyxl.load_workbook(io.BytesIO(storage.get_bytes(f["object_key"])), data_only=True)
         except Exception as exc:
@@ -441,7 +444,8 @@ def compute(job_id) -> dict:
         log.warning("note terms: %s", exc)
         terms = {}
     out = {"cap_table": cap, "preferred_prices": prices, **tables, "note_groups": note_groups,
-           "note_terms": terms, "cash_series": cash, "facts": []}
+           "note_terms": terms, "cash_series": cash, "facts": [],
+           "spreadsheets": {"used": used, "skipped_superseded": skipped}}
     out["facts"] = _facts(out)
     return out
 
