@@ -727,6 +727,9 @@ def batch_drafting_output(batch_id: str, purpose: str):
             return None
         message = item.result.message
         usage.record(purpose, DRAFTING_MODEL, message, batch=True)
+        if message.stop_reason != "end_turn":
+            log.warning("drafting batch %s stopped with %s", batch_id, message.stop_reason)
+            return None
         try:
             return parse_structured_response(message, DraftingOutput)
         except Exception as exc:

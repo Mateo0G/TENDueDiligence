@@ -75,3 +75,21 @@ def test_off_switch_and_final_attempt_draft_immediately(calls, monkeypatch):
     monkeypatch.setattr(claude_client, "DRAFT_BATCH", True)
     draft_section.run_draft_section(calls["task"](attempts=repo.MAX_TASK_ATTEMPTS - 1))
     assert calls["submitted"] == 0 and calls["sync"] == 2
+
+
+def test_incomplete_batched_answer_is_redrafted_in_the_same_attempt(calls, monkeypatch):
+    monkeypatch.setattr(claude_client, "batch_status", lambda b: "ended")
+    monkeypatch.setattr(claude_client, "batch_drafting_output", lambda b, p: "short-batch-output")
+    finals = []
+
+    def persist(job, company, s, output, task_id, final):
+        finals.append(final)
+        if output == "short-batch-output":
+            raise RuntimeError("missing sections ['ip.dates']")
+        calls["persisted"].append(output)
+        return 1
+
+    monkeypatch.setattr(pipeline, "persist_drafting_output", persist)
+    draft_section.run_draft_section(calls["task"]({"batch": {"id": "b", "submitted": time.time()}}))
+    assert calls["persisted"] == ["sync-output"] and calls["sync"] == 1
+    assert finals == [False, False]  # the batched answer never writes placeholders

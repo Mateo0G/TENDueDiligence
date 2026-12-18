@@ -11,6 +11,10 @@ Never fails permanently: on the last attempt an error leaves visible
 placeholders for its sections and the task completes, so the summary
 parts, compile and the rest of the pipeline still run (one failed part
 used to leave everything downstream pending forever).
+
+A batched answer that is incomplete (stopped early, subsections missing)
+is replaced by an immediate draft in the same attempt: a retry would only
+collect the same answer from the same batch again.
 """
 import logging
 import time
@@ -54,6 +58,7 @@ def run_draft_section(task: dict) -> dict:
     batch = payload.get("batch")
     try:
         output = _batched_output(batch, purpose, final_attempt) if batch else None
+        from_batch = output is not None
         if output is None:
             inputs = pipeline.build_drafting_inputs(job_id, company_name, spec)
             if claude_client.DRAFT_BATCH and not batch and not final_attempt:
@@ -62,7 +67,18 @@ def run_draft_section(task: dict) -> dict:
                                                                              "submitted": time.time()}},
                                    reason=f"draft submitted as batch {batch_id}")
             output = call_claude(spec, company_name, **inputs)
-        persisted = pipeline.persist_drafting_output(job_id, company_name, spec, output, task["id"], final_attempt)
+        try:
+            persisted = pipeline.persist_drafting_output(job_id, company_name, spec, output, task["id"],
+                                                         final_attempt and not from_batch)
+        except Exception as exc:
+            if not from_batch:
+                raise
+            # An incomplete batched answer: a retry would collect the same
+            # answer again, so draft immediately now instead.
+            log.warning("batched draft for %s unusable (%s); drafting immediately", spec.task_key, exc)
+            output = call_claude(spec, company_name, **pipeline.build_drafting_inputs(job_id, company_name, spec))
+            persisted = pipeline.persist_drafting_output(job_id, company_name, spec, output, task["id"],
+                                                         final_attempt)
     except TaskDeferred:
         raise
     except Exception as exc:

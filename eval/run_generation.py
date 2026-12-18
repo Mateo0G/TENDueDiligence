@@ -111,6 +111,9 @@ def main(argv=None):
     ap.add_argument("--restart", action="store_true", help="re-run all of Stage 2 on --job")
     ap.add_argument("--reread", action="store_true",
                     help="with --restart: first re-read files whose reading has improved (legacy formats, long docs)")
+    ap.add_argument("--update", choices=["auto", "on", "off"], default="auto",
+                    help="with --restart: update mode (app/update_mode.py). auto = on when documents were uploaded "
+                         "after the current draft; on = keep the current report as the previous version")
     ap.add_argument("--label", default="run")
     ap.add_argument("--no-score", action="store_true")
     ap.add_argument("--judge-runs", type=int, default=1)
@@ -128,8 +131,11 @@ def main(argv=None):
             r = api.req("POST", f"/jobs/{job}/redraft", json={"task_keys": keys}).json()
             log(f"re-drafting {r['task_keys']}")
         elif a.restart:
-            api.req("POST", f"/jobs/{job}/stage2/restart" + ("?reread=true" if a.reread else ""))
-            log("Stage 2 restarted" + (" (re-reading improved files first)" if a.reread else ""))
+            params = (["reread=true"] if a.reread else []) + \
+                ([f"update={'true' if a.update == 'on' else 'false'}"] if a.update != "auto" else [])
+            api.req("POST", f"/jobs/{job}/stage2/restart" + ("?" + "&".join(params) if params else ""))
+            log("Stage 2 restarted" + (" (re-reading improved files first)" if a.reread else "")
+                + (f" (update mode {a.update})" if a.update != "auto" else ""))
             if a.reread:
                 wait(api, job, 1, "re-reading", timeout_min=180)
         elif not [t for t in api.req("GET", f"/jobs/{job}/tasks").json() if t["stage"] == 2]:
