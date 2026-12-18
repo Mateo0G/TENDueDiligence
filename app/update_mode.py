@@ -7,8 +7,8 @@ report was drafted, the current report's sections are kept on the job as
   new documents and what they change (only in this mode);
 - lists the new documents in the drafting context;
 - highlights in yellow, in the Word file, each paragraph, list item or
-  table row that states a figure the previous version of that section did
-  not have, or that names one of the new documents. A section that did
+  table row that states a figure the previous version did not have
+  anywhere, or that names one of the new documents. A section that did
   not exist before is highlighted whole. Rewording alone is not
   highlighted: every redraft rewords.
 
@@ -108,12 +108,18 @@ def mark_changes(sections: list[dict], previous: dict | None) -> list[dict]:
     on what is new relative to `previous`."""
     if not previous:
         return sections
-    old = {s["section_key"]: set().union(*[_figures(t) for b in s["content"] for t in _texts(b)] or [set()])
-           for s in previous.get("sections") or []}
+    prev_sections = previous.get("sections") or []
+    known = {s["section_key"] for s in prev_sections}
+    # Figures anywhere in the previous report: a redraft that moves a figure
+    # between sections, or cites one the old section left out, is not news
+    # (on a redraft with no new documents, the per-section rule lit 28%
+    # of paragraphs and rows; the whole-report rule 8.6%).
+    old_figures = set().union(*[_figures(t) for s in prev_sections for b in s["content"] for t in _texts(b)]
+                              or [set()])
     names = _doc_names(previous.get("new_files") or [])
     out = []
     for s in sections:
-        figures = old.get(s["section_key"])
+        figures = old_figures if s["section_key"] in known else None
         blocks = []
         for b in s.get("content") or []:
             b = dict(b)
