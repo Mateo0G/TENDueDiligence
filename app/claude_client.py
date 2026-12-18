@@ -718,24 +718,26 @@ def submit_drafting_batch(spec, company_name: str, context: str, user_content: s
 
 
 def batch_drafting_output(batch_id: str, purpose: str):
-    """The parsed drafting output of an ended one-request batch, or None if
-    the request errored, expired or did not parse (the caller then drafts
+    """(parsed drafting output or None, whether the answer read the prompt
+    cache) for an ended one-request batch. None when the request errored,
+    expired, stopped early or did not parse (the caller then drafts
     immediately). Usage is recorded at batch prices."""
     for item in _client().messages.batches.results(batch_id):
         if item.result.type != "succeeded":
             log.warning("drafting batch %s: request %s", batch_id, item.result.type)
-            return None
+            return None, False
         message = item.result.message
         usage.record(purpose, DRAFTING_MODEL, message, batch=True)
+        hit = (getattr(message.usage, "cache_read_input_tokens", 0) or 0) > 0
         if message.stop_reason != "end_turn":
             log.warning("drafting batch %s stopped with %s", batch_id, message.stop_reason)
-            return None
+            return None, hit
         try:
-            return parse_structured_response(message, DraftingOutput)
+            return parse_structured_response(message, DraftingOutput), hit
         except Exception as exc:
             log.warning("drafting batch %s did not parse: %s", batch_id, exc)
-            return None
-    return None
+            return None, hit
+    return None, False
 
 
 def draft_section_raw(spec, company_name: str, context: str, user_content: str, target_words: int,

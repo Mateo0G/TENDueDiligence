@@ -9,7 +9,7 @@ tenth of the input price. Never blocks drafting: if the warm-up call
 fails, drafting still works (the first calls just write the cache
 themselves).
 """
-from app import claude_client, evidence, repo, rosters
+from app import batch_probe, claude_client, evidence, repo, rosters
 from app.tasks.registry import register
 
 
@@ -21,6 +21,7 @@ def run_warm_cache(task: dict) -> dict:
         roster_counts = rosters.compute_and_store(job_id)
     except Exception as exc:
         roster_counts = {"error": str(exc)[:300]}
+    batch_probe.clear(job_id)  # this run's drafting parts probe the batch cache afresh
     context = evidence.store_drafting_context(job_id)
     try:
         claude_client.warm_drafting_cache(context)
