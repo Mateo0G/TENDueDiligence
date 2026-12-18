@@ -51,10 +51,13 @@ DRAFTING_EFFORT = os.environ.get("DRAFTING_EFFORT", "medium")
 # POST /jobs/{id}/ab-draft compares the two on any job.
 DRAFTING_THINKING = os.environ.get("DRAFTING_THINKING", "disabled")
 
-# 5-minute TTL: every drafting call that reads the prefix refreshes it, and
-# the wave runs back to back, so it never lapses in practice -- the 1-hour
-# TTL costs 2x the input price to write instead of 1.25x.
-CACHE_TTL = {"type": "ephemeral"}
+# Drafting through the Message Batches API (half price) is the default;
+# DRAFT_BATCH=0 drafts immediately. Batched requests start minutes apart,
+# so the shared prefix is cached for 1 hour (writing it costs 2x the input
+# price instead of 1.25x; every read is a tenth). Immediate drafting runs
+# back to back and keeps the 5-minute TTL.
+DRAFT_BATCH = os.environ.get("DRAFT_BATCH", "1") != "0"
+CACHE_TTL = {"type": "ephemeral", "ttl": "1h"} if DRAFT_BATCH else {"type": "ephemeral"}
 
 
 def _client() -> anthropic.Anthropic:
@@ -698,6 +701,33 @@ def draft_section(spec, company_name: str, context: str, user_content: str, targ
     params = build_drafting_request(spec, company_name, context, user_content, target_words, thinking)
     response = _create(_client(), purpose or f"draft:{spec.task_key}", **params)
     return parse_structured_response(response, DraftingOutput)
+
+
+def submit_drafting_batch(spec, company_name: str, context: str, user_content: str, target_words: int = 4_000,
+                          thinking: str | None = None, purpose: str | None = None) -> str:
+    """One drafting request as a Message Batch (half price). Returns the
+    batch id; collect with batch_drafting_output."""
+    params = build_drafting_request(spec, company_name, context, user_content, target_words, thinking)
+    usage.check_budget(purpose or f"draft:{spec.task_key}", params)
+    return submit_batch([(spec.task_key, params)])
+
+
+def batch_drafting_output(batch_id: str, purpose: str):
+    """The parsed drafting output of an ended one-request batch, or None if
+    the request errored, expired or did not parse (the caller then drafts
+    immediately). Usage is recorded at batch prices."""
+    for item in _client().messages.batches.results(batch_id):
+        if item.result.type != "succeeded":
+            log.warning("drafting batch %s: request %s", batch_id, item.result.type)
+            return None
+        message = item.result.message
+        usage.record(purpose, DRAFTING_MODEL, message, batch=True)
+        try:
+            return parse_structured_response(message, DraftingOutput)
+        except Exception as exc:
+            log.warning("drafting batch %s did not parse: %s", batch_id, exc)
+            return None
+    return None
 
 
 def draft_section_raw(spec, company_name: str, context: str, user_content: str, target_words: int,
