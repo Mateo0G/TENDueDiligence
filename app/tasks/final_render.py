@@ -3,7 +3,7 @@ mitigation content into the document and re-render the final docx, per the
 brief's Stage 6 description. Reuses jobs.output_key (the same key Stage 3's
 compile_draft wrote to) -- the final docx simply overwrites the draft.
 """
-from app import pipeline, repo, storage
+from app import pipeline, repo, storage, update_mode
 from app.docx_builder import build_final_report_docx
 from app.tasks.registry import register
 
@@ -25,7 +25,7 @@ def run_final_render(task: dict) -> dict:
     legal_name, _ = pipeline.company_names(job_id, company_name)
     docx_bytes = build_final_report_docx(
         company_name=legal_name,
-        report_sections=sections,
+        report_sections=update_mode.mark_changes(sections, job.get("previous_version")),
         qa_scores=qa_scores,
         gap_analysis=job["gap_analysis"],
         mitigation_strategy=job["mitigation_strategy"],

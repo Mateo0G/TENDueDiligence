@@ -25,11 +25,12 @@ from datetime import date
 
 import docx
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_TAB_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_COLOR_INDEX, WD_TAB_ALIGNMENT
 from docx.image.image import Image as DocxImage
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Emu, Inches, Pt, RGBColor, Twips
+from docx.text.run import Run
 
 from app.reference_report import get_disclaimer_text
 
@@ -459,7 +460,37 @@ def _add_note(doc, text: str):
     _add_rich_text(p, text, size_pt=TABLE_PT, italic=True, color=NOTE_GREY)
 
 
+def _highlight(elements) -> None:
+    """Yellow highlight on every run inside `elements` (update mode)."""
+    for el in elements:
+        for r in el.iter(qn("w:r")):
+            Run(r, None).font.highlight_color = WD_COLOR_INDEX.YELLOW
+
+
 def _add_content_block(doc, block: dict):
+    """Adds one block; in update mode (app/update_mode.py) highlights what
+    changed: the whole block (`highlight`), list items (`highlight_items`)
+    or table rows (`highlight_rows`, 0 = first data row)."""
+    body = doc.element.body
+
+    def end() -> int:  # new content goes before the trailing section properties
+        return len(body) - (1 if len(body) and body[-1].tag == qn("w:sectPr") else 0)
+
+    start = end()
+    _add_block(doc, block)
+    added = list(body[start:end()])
+    if block.get("highlight"):
+        _highlight(added)
+    elif block.get("highlight_items"):
+        paras = [e for e in added if e.tag == qn("w:p")]
+        _highlight(paras[i] for i in block["highlight_items"] if i < len(paras))
+    elif block.get("highlight_rows"):
+        for tbl in (e for e in added if e.tag == qn("w:tbl")):
+            rows = tbl.findall(qn("w:tr"))
+            _highlight(rows[i + 1] for i in block["highlight_rows"] if i + 1 < len(rows))
+
+
+def _add_block(doc, block: dict):
     btype = block.get("type")
     if btype == "paragraph":
         _add_rich_text(doc.add_paragraph(), block.get("text", ""))

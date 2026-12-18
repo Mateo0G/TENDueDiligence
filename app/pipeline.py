@@ -12,9 +12,10 @@ it -- see app/evidence.py for what each drafting call sees.
 import logging
 import re
 
-from app import evidence, industry_modules, repo, required_metrics, rosters, summary_sources
+from app import evidence, industry_modules, repo, required_metrics, rosters, summary_sources, update_mode
 from app.reference_report import reference_words, style_excerpt
 from app.sections_spec import (
+    EXEC_OPENING_GUIDANCE,
     INTRO,
     REPORT_BY_KEY,
     SECTION_SPECS,
@@ -404,7 +405,10 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
                   f"holds for this part; if the data room has nothing on it, one short paragraph naming what "
                   f"is missing is enough. No longer."
                   if words else "")
-        lines.append(f'- section_key "{key}": {heading}. {sub.guidance.format(company=company_name)}{length}')
+        guidance = sub.guidance
+        if spec.report == "executive_summary" and sub_key == INTRO and not update_mode.active(job):
+            guidance = EXEC_OPENING_GUIDANCE
+        lines.append(f'- section_key "{key}": {heading}. {guidance.format(company=company_name)}{length}')
     if spec.produces_intro() and spec.report != "executive_summary":
         lines.append(
             "Also fill `basis_of_preparation`: one or two sentences in the Team's style naming the specific "
@@ -705,13 +709,18 @@ def create_reread_tasks(job_id: str, company_name: str) -> list[str]:
     return ids
 
 
-def restart_stage2(job_id: str, company_name: str, reread: bool = False) -> list[str]:
+def restart_stage2(job_id: str, company_name: str, reread: bool = False, update: bool | None = None) -> list[str]:
     """Throw away the drafted report (and everything after it) and run
     Stage 2 again on the documents already read. With `reread`, files whose
     reading has improved since they were read are read again first (Stage 2
     waits for them)."""
     from app import storage
 
+    snap = update_mode.snapshot(job_id, force=bool(update))
+    if update is False:
+        repo.set_job_previous_version(job_id, None)
+    elif snap:
+        repo.set_job_previous_version(job_id, snap)
     repo.delete_stage_tasks(job_id, STAGE_DRAFTING)
     if reread:
         create_reread_tasks(job_id, company_name)

@@ -585,6 +585,13 @@ def job_total_cost(job_id, current_only: bool = True) -> float:
             return float(cur.fetchone()[0])
 
 
+def set_job_previous_version(job_id, value: Optional[dict]) -> None:
+    """Update mode (app/update_mode.py): the previous report, or NULL."""
+    with pool.connection() as conn:
+        conn.execute("UPDATE jobs SET previous_version=%s, updated_at=now() WHERE id=%s",
+                     (Json(value) if value is not None else None, job_id))
+
+
 def delete_stage_tasks(job_id, min_stage: int) -> int:
     """Remove every task of stage >= min_stage (and the drafted sections),
     so the stage can be started again from scratch. Everything produced

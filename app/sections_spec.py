@@ -58,6 +58,14 @@ def _intro(extra: str = "") -> Sub:
     return Sub(INTRO, "", "_intro", _INTRO_GUIDANCE.format(extra=extra).strip())
 
 
+# The executive summary's opening outside update mode (app/update_mode.py);
+# the outline's own opening guidance is the update-mode "Update." paragraph.
+EXEC_OPENING_GUIDANCE = (
+    "The summary's opening: ONE paragraph of 60-120 words saying what the company does and for whom, its "
+    "stage, the financing under review, and what this review covers (the data room's documents through the "
+    "date of the latest one). No heading, no callout, and no 'Update' lead-in.")
+
+
 REPORTS: tuple[Report, ...] = (
     Report("executive_summary", "Executive Summary", "", "Executive Summary", 1, (
         Sub(INTRO, "", "_intro",

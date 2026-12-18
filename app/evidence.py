@@ -260,9 +260,11 @@ def _structured_block(job: dict) -> str:
 
 
 def _update_block(job_id) -> str:
-    from app import doc_registry
+    from app import doc_registry, update_mode
     try:
-        return doc_registry.render_update_window(doc_registry.update_window(doc_registry.build(job_id)))
+        new = update_mode.render_new_files(repo.get_job(job_id))
+        window = doc_registry.render_update_window(doc_registry.update_window(doc_registry.build(job_id)))
+        return "\n\n".join(x for x in (new, window) if x)
     except Exception as exc:  # never block drafting on this
         log.warning("update window: %s", exc)
         return ""

@@ -496,13 +496,18 @@ def start_stage2(job_id: str):
 
 
 @app.post("/jobs/{job_id}/stage2/restart", response_model=Stage2Result)
-def restart_stage2(job_id: str, reread: bool = False):
+def restart_stage2(job_id: str, reread: bool = False, update: bool | None = None):
     """Discards the drafted report and everything after it (QA, gap
     analysis, approval) and runs Stage 2 again on the documents already
     read -- for a job whose draft failed or predates a pipeline change.
     Reading is not repeated (costs only Stage 2), unless `reread=true`:
     then files whose reading has improved since (newly supported formats,
-    long documents now read in full) are read again first."""
+    long documents now read in full) are read again first.
+
+    Update mode (app/update_mode.py) starts by itself when documents were
+    uploaded after the current report was drafted; `update=true` forces it
+    (keeping the current report as the previous version), `update=false`
+    turns it off."""
     job = _require_job(job_id)
     tasks = repo.list_tasks_for_job(job_id)
     running = [t for t in tasks if t["stage"] >= pipeline.STAGE_DRAFTING and t["status"] == "running"]
@@ -510,7 +515,7 @@ def restart_stage2(job_id: str, reread: bool = False):
         raise HTTPException(status_code=409, detail="Stage 2+ tasks are still running; wait for them to finish")
     if reread and any(t["stage"] == pipeline.STAGE_INTAKE and t["status"] in ("pending", "running") for t in tasks):
         raise HTTPException(status_code=409, detail="Documents are still being read; wait for reading to finish")
-    return Stage2Result(task_ids=pipeline.restart_stage2(job_id, job["company_name"], reread=reread))
+    return Stage2Result(task_ids=pipeline.restart_stage2(job_id, job["company_name"], reread=reread, update=update))
 
 
 class UsageRow(BaseModel):
@@ -832,7 +837,9 @@ def get_draft_docx(job_id: str):
         raise HTTPException(status_code=404, detail="no sections drafted yet")
     logo_bytes = storage.get_bytes(job["logo_key"]) if job["logo_key"] else None
     legal_name, _ = pipeline.company_names(job_id, job["company_name"])
-    docx_bytes = build_report_docx(legal_name, sections, logo_bytes, coverage=repo.coverage_summary(job_id))
+    from app import update_mode
+    docx_bytes = build_report_docx(legal_name, update_mode.mark_changes(sections, job.get("previous_version")),
+                                   logo_bytes, coverage=repo.coverage_summary(job_id))
     return Response(
         content=docx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",

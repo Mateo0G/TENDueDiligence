@@ -38,7 +38,9 @@ def run_compile_draft(task: dict) -> dict:
         raise RuntimeError(f"the draft contains test/project labels that must not appear in a report: {leaks} "
                            f"-- edit those sections (or restart Stage 2), then retry")
     legal_name, _ = pipeline.company_names(job_id, company_name)
-    docx_bytes = build_report_docx(legal_name, sections, logo_bytes=logo_bytes,
+    from app import update_mode
+    docx_bytes = build_report_docx(legal_name, update_mode.mark_changes(sections, job.get("previous_version")),
+                                   logo_bytes=logo_bytes,
                                    coverage=repo.coverage_summary(job_id))
     object_key = f"reports/{job_id}/draft.docx"
     storage.put_bytes(
