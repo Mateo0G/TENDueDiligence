@@ -196,7 +196,7 @@ def _to_file_out(row: dict) -> DataroomFileOut:
         page_count=row.get("page_count"),
         pages_extracted=row.get("pages_extracted"),
         executed=row.get("executed"),
-        pages_read=(row.get("digest") or {}).get("pages_read"),
+        pages_read=_pages_covered(row.get("digest") or {}),
         read_mode=(row.get("digest") or {}).get("read_mode"),
         extraction_note=(row.get("digest") or {}).get("extraction_error"),
     )
@@ -762,6 +762,11 @@ def job_usage(job_id: str):
     rows = [UsageRow(**{k: (float(v) if k == "cost_usd" else v) for k, v in r.items()})
             for r in repo.job_usage_summary(job_id)]
     return UsageOut(total_cost_usd=round(sum(r.cost_usd for r in rows), 4), rows=rows)
+
+
+def _pages_covered(digest: dict):
+    from app.reading import pages_covered
+    return pages_covered(digest)
 
 
 class TaskOut(BaseModel):

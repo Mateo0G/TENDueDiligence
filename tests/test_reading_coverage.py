@@ -52,3 +52,36 @@ def test_which_old_cards_are_re_read():
     assert not reading.needs_reread({"original_filename": "x.pdf", "digest": {"duplicate_of": "2"}})
     assert reading.needs_reread({"original_filename": "Plan.pdf", "source_path": "",
                                  "digest": {"pages_total": 59, "fact_card": old}})
+"""Reading coverage: pages identical to one read in another file count as
+read; substantive agreements are never sampled as routine; files whose
+reading now covers more are re-read."""
+from app import reading
+
+
+def _f(name):
+    return {"original_filename": name, "source_path": f"Room/{name}"}
+
+
+def test_old_cards_count_identical_pages_as_read():
+    d = {"pages_read": 4, "pages_extracted": 11, "pages_total": 11, "read_mode": "full", "fact_card": {}}
+    assert reading.pages_covered(d) == 11
+    assert reading.pages_covered({**d, "fact_card": {"read_version": reading.READ_VERSION}}) == 4
+    assert reading.pages_covered({**d, "read_mode": "sample"}) == 4
+    assert reading.pages_covered({}) is None
+
+
+def test_substantive_agreements_are_read_in_full():
+    assert reading.read_mode(_f("Employee NDA and CIIAA (J. Doe) Signed.pdf")) == "full"
+    assert reading.read_mode(_f("Mutual NDA Acme.pdf")) == "sample"
+    assert reading.read_mode(_f("Bank Statement March.pdf")) == "sample"
+
+
+def test_files_read_more_now_are_reread():
+    new = {"read_version": reading.READ_VERSION}
+    sampled = {"pages_read": 4, "pages_extracted": 9, "pages_total": 9, "read_mode": "sample", "fact_card": new}
+    assert reading.needs_reread({**_f("Employee NDA and CIIAA.pdf"), "digest": sampled})
+    assert not reading.needs_reread({**_f("Mutual NDA Acme.pdf"), "digest": sampled})
+    capped = {"pages_read": 401, "pages_extracted": 433, "pages_total": 433, "read_mode": "full", "fact_card": new}
+    assert reading.needs_reread({**_f("2024 Tax Return.pdf"), "digest": capped})
+    full = {**capped, "pages_read": 433}
+    assert not reading.needs_reread({**_f("2024 Tax Return.pdf"), "digest": full})

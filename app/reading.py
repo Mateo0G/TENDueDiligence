@@ -41,7 +41,9 @@ SAMPLE_CHARS = 12_000            # routine documents: first/last/signature pages
 # only where that changes what is read (card_outdated).
 READ_VERSION = 2
 OLD_LONG_DOC_PAGES = 25
-LONG_DOC_PAGES = int(os.environ.get("LONG_DOC_PAGES", "400"))  # safety cap: beyond it, selected pages only
+LONG_DOC_PAGES = int(os.environ.get("LONG_DOC_PAGES", "1000"))  # safety cap: beyond it, selected pages only
+# (was 400: a 433-page tax return lost 32 pages; Haiku batch reading costs
+# about $0.04 per 1,000 pages)
 LONG_HEAD_PAGES = max(LONG_DOC_PAGES // 2, 3)
 LONG_TAIL_PAGES = max(LONG_DOC_PAGES // 6, 1)
 VISION_PAGE_LIMIT = int(os.environ.get("VISION_PAGE_LIMIT", "60"))          # per data room
@@ -71,9 +73,16 @@ def file_path_label(f: dict) -> str:
     return f.get("source_path") or f["original_filename"]
 
 
+# A routine-looking name that also names a substantive agreement is read
+# in full: "Employee NDA and CIIAA" is an invention assignment (chain of
+# title), not a routine NDA.
+_SUBSTANTIVE = re.compile(r"invention|\bc?piiaa\b|\bciiaa\b|assignment|employment|consult|advis|licen[cs]e", re.I)
+
+
 def read_mode(f: dict) -> str:
     """'full' (every page to the fact-card model) or 'sample'."""
-    return "sample" if _ROUTINE.search(f"{f.get('source_path') or ''} {f['original_filename']}") else "full"
+    name = f"{f.get('source_path') or ''} {f['original_filename']}"
+    return "sample" if _ROUTINE.search(name) and not _SUBSTANTIVE.search(name) else "full"
 
 
 def card_outdated(card: dict | None, page_count: int, f: dict) -> bool:
@@ -85,6 +94,23 @@ def card_outdated(card: dict | None, page_count: int, f: dict) -> bool:
     if read_mode(f) != "full":
         return False
     return page_count > OLD_LONG_DOC_PAGES or bool(_OLD_ROUTINE.search(name))
+
+
+def pages_covered(d: dict) -> int | None:
+    """Pages the fact-card model read for this digest, counting pages
+    identical to one it read in another file. Cards from before
+    READ_VERSION 2 left those out of `pages_read` (template pages shared by
+    a set of agreements were "read there" but not counted), which made
+    whole files look partly unread; in full mode every other page of a
+    document up to OLD_LONG_DOC_PAGES pages was read."""
+    n = d.get("pages_read")
+    if n is None:
+        return None
+    card = d.get("fact_card") or {}
+    if ((card.get("read_version") or 1) < READ_VERSION and d.get("read_mode") == "full"
+            and int(d.get("pages_total") or 0) <= OLD_LONG_DOC_PAGES):
+        return max(int(n), int(d.get("pages_extracted") or 0))
+    return n
 
 
 _NOW_SUPPORTED = (".doc", ".dot", ".ppt", ".pps", ".xls", ".rtf")
@@ -99,7 +125,13 @@ def needs_reread(f: dict) -> bool:
         return False
     if d.get("fallback"):
         return f["original_filename"].lower().endswith(_NOW_SUPPORTED)
-    return card_outdated(d.get("fact_card"), int(d.get("pages_total") or 0), f)
+    if card_outdated(d.get("fact_card"), int(d.get("pages_total") or 0), f):
+        return True
+    # Reading now covers every page where it covered fewer (a file no
+    # longer treated as routine, a document under the raised page cap).
+    covered, extracted = pages_covered(d), int(d.get("pages_extracted") or 0)
+    return (read_mode(f) == "full" and int(d.get("pages_total") or 0) <= LONG_DOC_PAGES
+            and covered is not None and covered < extracted)
 
 
 _STAMP = re.compile(r"(?im)^.*(envelope id|docusign|carta|page \d+ of \d+).*$")
