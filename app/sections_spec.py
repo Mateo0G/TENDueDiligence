@@ -257,7 +257,10 @@ REPORTS: tuple[Report, ...] = (
         _intro("After the callout, add an H3 'IP Review Summary', an H3 'Detailed IP Review', and one "
                "H3 per patent family / application / license with a table (number | title | priority "
                "date | filing | status | jurisdictions | assignee | expiry | what it covers), plus "
-               "trademarks, trade secrets, licenses in/out and the assignment chain from inventors."),
+               "trademarks, trade secrets, licenses in/out and the assignment chain from inventors. Open the "
+               "IP Review Summary with the portfolio count: how many filings in total, by type (provisional, "
+               "non-provisional, PCT, foreign, issued) and status, and how many families they form -- a later "
+               "filing that claims priority to an earlier one is in that filing's family."),
         Sub("dates", "Critical Dates", "Critical Dates",
             "Table of upcoming deadlines: PCT/national phase entries, office action responses, "
             "maintenance fees, expirations."),
