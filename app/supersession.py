@@ -19,6 +19,7 @@ to its current version, and the current one carries a one-line history.
 import logging
 
 from app import evidence, repo
+from app.date_lines import shown_date
 
 log = logging.getLogger("supersession")
 
@@ -27,7 +28,7 @@ def _meta_line(n: int, f: dict) -> str:
     d = f.get("digest") or {}
     parties = "; ".join((d.get("parties") or [])[:3])
     return (f"{n} | {f.get('source_path') or f['original_filename']} | {d.get('document_type', '')} | "
-            f"{d.get('title', '')} | {d.get('document_date') or 'undated'} | {d.get('execution_status', '')} | {parties}")
+            f"{d.get('title', '')} | {shown_date(d)} | {d.get('execution_status', '')} | {parties}")
 
 
 def run(job_id, company_name: str) -> dict:

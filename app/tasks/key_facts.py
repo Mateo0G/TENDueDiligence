@@ -5,7 +5,7 @@ conflicting sources the same way. Never blocks drafting: on its last
 attempt a failure stores an error marker and drafting proceeds from the
 evidence pack directly.
 """
-from app import claude_client, evidence, ledger, pipeline, profile, repo, structured, supersession
+from app import claude_client, date_lines, evidence, ledger, pipeline, profile, repo, structured, supersession
 from app.tasks.registry import register
 
 
@@ -20,6 +20,12 @@ def run_key_facts(task: dict) -> dict:
         prof = profile.get_or_build(job_id, name)
     except Exception as exc:
         prof = {"error": str(exc)[:300]}
+    # Documents whose own date line is blank (shown as undated, never
+    # dated from their file name).
+    try:
+        blank_dates = date_lines.mark(job_id)
+    except Exception as exc:
+        blank_dates = {"error": str(exc)[:300]}
     # Current vs superseded versions first (metadata only), so everything
     # after -- spreadsheet facts, Key Facts, the pack -- uses current ones.
     try:
@@ -51,7 +57,7 @@ def run_key_facts(task: dict) -> dict:
         return {"fallback": True}
     sheet = structured.pin_computed(result.model_dump(), facts)
     repo.set_job_key_facts(job_id, sheet)
-    return {"profile_modules": [m["name"] for m in prof.get("modules") or []], "families": families, "spreadsheet_facts": len(facts.get("facts") or []),
+    return {"profile_modules": [m["name"] for m in prof.get("modules") or []], "families": families, "blank_date_lines": blank_dates, "spreadsheet_facts": len(facts.get("facts") or []),
             "ledger": (facts.get("ledger") or {}).get("counts") or (facts.get("ledger") or {}).get("error"),
             "facts": len(result.facts), "conflicts": len(result.conflicts),
             "missing_documents": len(result.missing_documents),
