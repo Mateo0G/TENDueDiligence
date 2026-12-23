@@ -453,14 +453,14 @@ def build_user_content(job_id: str, company_name: str, spec: SectionSpec) -> str
     if not spec.summary_context:
         # Required documents and clauses first (config/section_must_include.yaml),
         # then BM25 fills the rest, one query per subsection.
-        required, used = evidence.must_include(job_id, spec.report)
+        queries = [f"{title} {report.sub(s).title} {report.sub(s).guidance}".replace("{company}", company_name)
+                   for s in spec.subs]
+        required, used, complete = evidence.must_include(job_id, spec.report, queries)
         if required:
             lines += ["", "### Required source documents and clauses for this report (verbatim; base exact terms, "
                           "figures and dates on these)", required]
             log.info("must-include %s/%s: %s chars", spec.report, spec.task_key, used)
-        queries = [f"{title} {report.sub(s).title} {report.sub(s).guidance}".replace("{company}", company_name)
-                   for s in spec.subs]
-        exclude = set(re.findall(r"(?m)^--- (.+?) (?:--|\()", required)) if required else None
+        exclude = complete or None
         pages = evidence.retrieve_pages(job_id, queries, max(10_000, evidence.RETRIEVAL_CHARS - used // 2), exclude)
         if pages:
             lines += ["", "### Verbatim data-room pages most relevant to this part (from a search over every page; "

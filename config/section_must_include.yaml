@@ -9,12 +9,16 @@
 #   regex (from the anchor's heading to the next heading, up to `max_chars`)
 #   -- the clause, not the whole 75-page document.
 # budget: the most characters must-include material may add to one call.
+# select: relevant -- a document longer than max_chars gives its opening
+#   plus the passages that best match the report being written, not just
+#   its opening (long diligence responses keep status tables at the end).
 
 corp_legal:
-  budget: 51500
+  budget: 76500
   clauses:
     - document: 'certificate of incorporation|restated certificate|certified copy|charter'
-      anchors: ['anti-?dilution', 'protective provisions', 'redemption', 'adjustment(s)? (of|to) (the )?conversion price']
+      anchors: ['anti-?dilution', 'protective provisions', 'redemption', 'adjustment(s)? (of|to) (the )?conversion price',
+                'total number of shares|authori[sz]ed to issue']
       max_chars: 3500
   documents:
     - match: "investors.? rights"
@@ -36,19 +40,22 @@ corp_legal:
     # they never crowd it out.
     - match: 'diligence[ _-]?respons|(^|[^a-z])dd[ _-]?respons|responses? to (the )?(due )?diligence|response to (questions|request)'
       max_docs: 2
-      max_chars: 4000
+      max_chars: 8000
+      select: relevant
     - match: 'counsel|legal opinion|opinion letter|attorney|law firm'
       max_docs: 2
-      max_chars: 2500
+      max_chars: 4000
+      select: relevant
     - match: 'gmail|e-?mail|correspondence|\bmail\b'
       max_docs: 3
-      max_chars: 2500
+      max_chars: 6000
+      select: relevant
     - match: 'carta|cap[ _-]?table (export|report)|securities[ _-]?ledger|stock[ _-]?ledger|good[ _-]?standing|secretary of state|form d\b'
       max_docs: 2
       max_chars: 2500
 
 contracts:
-  budget: 25000
+  budget: 32000
   clauses:
     - document: 'certificate of incorporation|restated certificate|certified copy|charter'
       anchors: ['anti-?dilution']
@@ -64,13 +71,15 @@ contracts:
     # they never crowd it out.
     - match: 'diligence[ _-]?respons|(^|[^a-z])dd[ _-]?respons|responses? to (the )?(due )?diligence|response to (questions|request)'
       max_docs: 2
-      max_chars: 4000
+      max_chars: 6000
+      select: relevant
     - match: 'counsel|legal opinion|opinion letter|attorney|law firm'
       max_docs: 2
-      max_chars: 2500
+      max_chars: 4000
+      select: relevant
 
 financial:
-  budget: 30000
+  budget: 32000
   documents:
     - match: 'bank statement|statements?/'
       max_docs: 3
@@ -97,7 +106,8 @@ financial:
     # they never crowd it out.
     - match: 'diligence[ _-]?respons|(^|[^a-z])dd[ _-]?respons|responses? to (the )?(due )?diligence|response to (questions|request)'
       max_docs: 2
-      max_chars: 4000
+      max_chars: 6000
+      select: relevant
 
 hr:
   budget: 20000

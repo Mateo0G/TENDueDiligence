@@ -96,7 +96,8 @@ def _importance(f: dict) -> int:
 def render_digest(f: dict, compact: bool = False) -> str:
     d = f.get("digest") or {}
     status = d.get("execution_status", "")
-    head = (f"[{_label(f)}] {d.get('document_type', '?')} | {d.get('document_date') or 'undated'}"
+    from app.date_lines import shown_date
+    head = (f"[{_label(f)}] {d.get('document_type', '?')} | {shown_date(d)}"
             f"{' | ' + status if status and status != 'not_applicable' else ''}")
     if not d:
         return head + " | not read"
@@ -547,23 +548,55 @@ def _clause(text: str, anchor: str, max_chars: int) -> str:
     return text[start:end].strip()
 
 
-def must_include(job_id, report_key: str) -> tuple[str, int]:
-    """Verbatim required material for one report and its size in chars."""
+def _relevant_excerpt(text: str, queries: list[str], max_chars: int, window: int = 1_500) -> str:
+    """For a document longer than `max_chars`: its opening window (who,
+    when, to whom) plus the windows that best match what this report is
+    writing, in document order. A diligence response's status table at
+    page 17 used to be cut off at the first 4,000 characters."""
+    from rank_bm25 import BM25Okapi
+
+    windows = [text[i:i + window] for i in range(0, len(text), window)]
+    if len(windows) <= 1:
+        return text[:max_chars]
+    q = _tokens(" ".join(queries))
+    scores = BM25Okapi([_tokens(w) or ["_"] for w in windows]).get_scores(q) if q else [0] * len(windows)
+    chosen, used = {0}, len(windows[0])
+    for i in sorted(range(1, len(windows)), key=lambda i: -scores[i]):
+        if scores[i] <= 0 or used + len(windows[i]) > max_chars:
+            continue
+        chosen.add(i)
+        used += len(windows[i])
+    out, prev = [], -1
+    for i in sorted(chosen):
+        out.append(("" if i == prev + 1 else "\n[...]\n") + windows[i])
+        prev = i
+    return "".join(out).strip()
+
+
+def must_include(job_id, report_key: str, queries: list[str] | None = None) -> tuple[str, int, set]:
+    """Verbatim required material for one report, its size in chars, and
+    the files given in full (only those are left out of page retrieval: a
+    file given as a clause or an excerpt keeps its other pages findable).
+    A `documents` rule with `select: relevant` gives a long document's
+    passages that best match `queries` instead of its opening."""
     cfg = _must_include_config().get(report_key) or {}
     if not cfg:
-        return "", 0
+        return "", 0, set()
     budget = int(cfg.get("budget", 20_000))
     files = _current_files(job_id)
-    parts, used, seen = [], 0, set()
+    parts, used, seen, complete = [], 0, set(), set()
 
-    def add(label: str, text: str) -> None:
+    def add(label: str, text: str) -> bool:
+        """True when all of `text` went in."""
         nonlocal used
         text = text.strip()
         if not text or used >= budget:
-            return
+            return False
+        whole = len(text) <= budget - used
         text = text[: budget - used]
         parts.append(f"--- {label} ---\n{text}")
         used += len(text)
+        return whole
 
     for rule in cfg.get("clauses") or []:
         docs = _newest_first([f for f in files if _matches(f, rule["document"])])
@@ -581,5 +614,13 @@ def must_include(job_id, report_key: str) -> tuple[str, int]:
             text = file_text(f)
             if extract.is_placeholder(text):
                 continue
-            add(f"{_label(f)} (verbatim excerpt)", text[: int(rule.get("max_chars", 2500))])
-    return "\n\n".join(parts), used
+            cap = int(rule.get("max_chars", 2500))
+            if len(text) <= cap:
+                if add(f"{_label(f)} (verbatim, complete)", text):
+                    complete.add(_label(f))
+            elif rule.get("select") == "relevant" and queries:
+                add(f"{_label(f)} (verbatim passages most relevant to this report)",
+                    _relevant_excerpt(text, queries, cap))
+            else:
+                add(f"{_label(f)} (verbatim excerpt)", text[:cap])
+    return "\n\n".join(parts), used, complete
