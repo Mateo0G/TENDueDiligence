@@ -135,12 +135,12 @@ def test_length_follows_the_evidence():
     from app.sections_spec import SPEC_BY_TASK_KEY as S
     thin = [{"digest": {"tags": ["corporate"]}}]
     rich = [{"digest": {"tags": ["corporate", "contracts", "financial", "commercial"]}}] * 120
-    assert pipeline._factor(thin, S["corp_legal"]) == 0.32           # document review: near the floor
-    assert pipeline._factor(thin, S["competition_1"]) == 0.46        # research-driven: room size
-    assert pipeline._factor(thin, S["financial_1"]) == 0.5
+    assert pipeline._factor(thin, S["corp_legal"]) == 0.17           # document review: near the floor
+    assert pipeline._factor(thin, S["competition_1"]) == 0.31        # research-driven: room size
+    assert pipeline._factor(thin, S["financial_1"]) == 0.35
     for key in ("corp_legal", "financial_1", "competition_1", "commercial_1", "contracts_1"):
         assert pipeline._factor(rich, S[key]) == 1.0                 # a large room keeps the full length
     report = sections_spec.REPORT_BY_KEY["corp_legal"]
-    assert pipeline.target_words(S["corp_legal"], 0.32) < 0.4 * pipeline.target_words(S["corp_legal"], 1.0)
-    assert all(pipeline.sub_words(report, s.key, 0.01) >= 120 for s in report.subs
+    assert pipeline.target_words(S["corp_legal"], 0.17) < 0.25 * pipeline.target_words(S["corp_legal"], 1.0)
+    assert all(pipeline.sub_words(report, s.key, 0.01) >= 80 for s in report.subs
                if pipeline.sub_words(report, s.key))

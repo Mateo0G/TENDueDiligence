@@ -498,9 +498,14 @@ def build_drafting_inputs(job_id: str, company_name: str, spec: SectionSpec) -> 
 FULL_EVIDENCE_DOCS = 40
 FULL_ROOM_DOCS = 100
 _RESEARCH_DRIVEN = {"competition", "competition_supp", "exit_report", "acquirers", "exit_recs", "exit_summary"}
-_LENGTH_FLOOR = {"financial": 0.5, "scitech": 0.5, "commercial": 0.4, "ip": 0.35}
-_DEFAULT_FLOOR = 0.3
-_RESEARCH_FLOOR = 0.45
+# Floors from the Team's own small-room reports: there the legal,
+# regulatory, IP and summary sections run 650-1,300 words, where floors of
+# 0.3-0.45 (and the writer's ~1.45x overshoot on thin parts) gave
+# 2,200-4,400. A large room is unaffected: its parts reach full evidence.
+_LENGTH_FLOOR = {"financial": 0.35, "scitech": 0.35, "commercial": 0.3, "ip": 0.2}
+_DEFAULT_FLOOR = 0.15
+_RESEARCH_FLOOR = 0.3
+_MIN_SUB_WORDS = 80
 
 
 def _current_docs(job_id) -> list[dict]:
@@ -532,7 +537,7 @@ def _factor(docs: list[dict], spec: SectionSpec) -> float:
 
 def sub_words(report, sub_key: str, factor: float = 1.0) -> int:
     words = reference_words(report.style_h1, report.sub(sub_key).style_h2)
-    return int(min(max(words * factor, 120), 1800)) if words else 0
+    return int(min(max(words * factor, _MIN_SUB_WORDS), 1800)) if words else 0
 
 
 def target_words(spec: SectionSpec, factor: float = 1.0) -> int:
